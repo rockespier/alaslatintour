@@ -1,0 +1,32 @@
+dotnet sonarscanner begin /k:"rockespier_Rtres"
+    /d:sonar.token="7e497da066155372ba51085a0e00e6753d85c7a5"
+    /d:sonar.cs.opencover.reportsPaths=coverage.xml
+
+cd src/api	
+dotnet build --no-incremental
+
+coverlet .\Rtres.Api.Tests\bin\Debug\net10.0\Rtres.Api.Tests.dll --target "dotnet" --targetargs "test .\Rtres.Api.Tests --no-build" -f opencover -o coverage.xml
+
+--------------------Sonar Rtres----------------------------------------
+
+dotnet sonarscanner begin /k:"rtres-api" /o:"rockespier" /d:sonar.token="d5472077c9bc1e27193e1daac8f208bc9fed4c79" /d:sonar.host.url="https://sonarcloud.io" /d:sonar.cs.opencover.reportsPaths="coverage.xml"
+
+
+-----------------------------dotnet-coverage----------------------------------
+
+dotnet sonarscanner begin /k:"rockespier_Rtres" /o:"rockespier" /d:sonar.token="7e497da066155372ba51085a0e00e6753d85c7a5" /d:sonar.cs.vscoveragexml.reportsPaths=coverage.xml	
+	
+dotnet build --no-incremental src\api\Rtres.slnx
+
+dotnet-coverage collect "dotnet test src\api\Rtres.slnx" -f xml -o "coverage.xml"
+
+dotnet sonarscanner end /d:sonar.token="7e497da066155372ba51085a0e00e6753d85c7a5"
+
+---------------------------------generar HTML-------------------------------------
+
+dotnet-coverage collect "dotnet test src\api\Rtres.slnx" -f xml -o "coverage.xml" -s coverage.runsettings
+
+reportgenerator -reports:"coverage.xml" -targetdir:"coveragereport" -reporttypes:Html
+
+
+start coveragereport\index.html
