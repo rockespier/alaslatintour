@@ -179,6 +179,40 @@ public sealed class EventResultsEndpointsTests : IClassFixture<EventResultsWebAp
         Assert.Contains(listed["data"]!, x => x["competitorId"]?.Value<string>() == competitorOneId && x["place"]?.Value<string>() == "1°");
     }
 
+    [Fact]
+    public async Task ImportXlsx_WithUnregisteredCompetitor_ListsWhoMustBeRegistered()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+
+        var circuitId = await CreateCircuitAsync();
+        var eventId = await CreateEventAsync(circuitId, prizeAmountUsd: 8000, stars: 4);
+        var categoryId = await CreateCategoryAsync();
+        await AssignCategoryAsync(eventId, categoryId);
+        var registeredId = await CreateCompetitorAsync("Ana", "Torres", $"import-reg-{Guid.NewGuid():N}@test.com");
+        var unregisteredId = await CreateCompetitorAsync("Luis", "Rivas", $"import-unreg-{Guid.NewGuid():N}@test.com");
+        await CreateInscriptionAsync(registeredId, eventId, categoryId);
+
+        using var importWorkbook = new XLWorkbook();
+        var worksheet = importWorkbook.Worksheets.Add("Resultados");
+        WriteRow(worksheet, 1, "CompetidorId", "Competidor", "Pais", "Puesto", "PuntosLiga", "PremioUsd", "HeatOla1", "HeatOla2");
+        WriteRow(worksheet, 2, registeredId, "Ana Torres", "", "1°", "", "", "", "");
+        WriteRow(worksheet, 3, unregisteredId, "Luis Rivas", "", "2°", "", "", "", "");
+
+        var response = await _client.PostAsync($"/v1/events/{eventId}/results/import?categoryId={categoryId}", CreateExcelForm(importWorkbook, "resultados-import.xlsx"));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+
+        var payload = JObject.Parse(body);
+        Assert.Equal(0, payload["createdCount"]?.Value<int>());
+        var error = Assert.Single(payload["errors"]!);
+        Assert.Equal(3, error["rowNumber"]?.Value<int>());
+        Assert.Contains("Luis Rivas", error["message"]?.Value<string>());
+
+        var getResponse = await _client.GetAsync($"/v1/events/{eventId}/results?categoryId={categoryId}");
+        var listed = JObject.Parse(await getResponse.Content.ReadAsStringAsync());
+        Assert.Empty(listed["data"]!);
+    }
+
     private static MultipartFormDataContent CreateExcelForm(XLWorkbook workbook, string fileName)
     {
         using var stream = new MemoryStream();

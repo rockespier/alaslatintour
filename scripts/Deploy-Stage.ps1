@@ -12,8 +12,19 @@ param(
     [string]$ApiAppPool,
     [string]$FrontendAppPool,
     [string]$FrontendService,
-    [pscredential]$Credential,
-    [switch]$UseSsl,
+
+    # SSH (OpenSSH Server en el Stage). Sin -SshKeyPath usa ~/.ssh/config o pide password.
+    [string]$SshUser,
+    [int]$SshPort = 22,
+    [string]$SshKeyPath,
+
+    # Rutas remotas sin espacios (se pasan a scp/ssh).
+    [string]$RemoteStagingRoot = 'C:\alas-deploy\staging',
+    [string]$BackupRoot = 'C:\alas-deploy\backups',
+    [int]$BackupRetention = 5,
+
+    # Elimina del destino archivos que ya no vienen en el paquete (excepto appsettings*.json y logs).
+    [switch]$Purge,
     [switch]$SkipNpmCi,
     [switch]$PackageOnly
 )
@@ -90,60 +101,60 @@ Write-Host "  Frontend: $frontendPackage"
 Write-Host "  Frontend web.config: $(Join-Path $serverPackage 'web.config')"
 
 if ($PackageOnly) {
-    Write-Host '`nPackageOnly indicado: no se modifico el servidor Stage.' -ForegroundColor Yellow
+    Write-Host "`nPackageOnly indicado: no se modifico el servidor Stage." -ForegroundColor Yellow
     return
 }
 
-if (-not $Credential) {
-    $Credential = Get-Credential -Message "Credenciales de PowerShell Remoting para $StageComputerName"
+# ---------------------------------------------------------------- Despliegue via SSH
+foreach ($tool in 'ssh', 'scp') {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "No se encontro '$tool' (instalar cliente OpenSSH)." }
+}
+foreach ($p in $RemoteStagingRoot, $BackupRoot) {
+    if ($p -match '\s') { throw "La ruta remota '$p' no debe contener espacios." }
 }
 
-$session = New-PSSession -ComputerName $StageComputerName -Credential $Credential -UseSSL:$UseSsl
-try {
-    $remoteStaging = Invoke-Command -Session $session -ScriptBlock {
-        $path = Join-Path $env:TEMP ("alas-stage-" + [guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $path -Force | Out-Null
-        $path
-    }
+$remoteScriptLocal = Join-Path $PSScriptRoot 'Deploy-Stage.Remote.ps1'
+if (-not (Test-Path -LiteralPath $remoteScriptLocal)) { throw "No se encontro $remoteScriptLocal" }
 
-    Copy-Item -ToSession $session -LiteralPath $apiPackage -Destination $remoteStaging -Recurse -Force
-    Copy-Item -ToSession $session -LiteralPath $frontendPackage -Destination $remoteStaging -Recurse -Force
+$sshTarget = if ($SshUser) { "$SshUser@$StageComputerName" } else { $StageComputerName }
+$sshOpts = @('-o', 'ServerAliveInterval=30')
+if ($SshKeyPath) { $sshOpts += @('-i', $SshKeyPath) }
+$sshArgs = @('-p', $SshPort) + $sshOpts
+$scpArgs = @('-P', $SshPort) + $sshOpts
 
-    Invoke-Command -Session $session -ArgumentList $remoteStaging, $ApiDestination, $FrontendDestination, $ApiAppPool, $FrontendAppPool, $FrontendService -ScriptBlock {
-        param($staging, $apiDestination, $frontendDestination, $apiAppPool, $frontendAppPool, $frontendService)
-        $ErrorActionPreference = 'Stop'
-        Import-Module WebAdministration
+$timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$remoteStaging = Join-Path $RemoteStagingRoot $timestamp
+$remoteStagingScp = ($remoteStaging -replace '\\', '/') + '/'
 
-        foreach ($pool in @($apiAppPool, $frontendAppPool) | Where-Object { $_ }) {
-            if ((Get-WebAppPoolState -Name $pool).Value -eq 'Started') { Stop-WebAppPool -Name $pool }
-        }
-        if ($frontendService -and (Get-Service -Name $frontendService -ErrorAction SilentlyContinue)) {
-            Stop-Service -Name $frontendService -Force
-        }
+# Manifest JSON: evita problemas de quoting al pasar rutas por ssh/cmd.
+$manifestLocal = Join-Path $publishRoot 'manifest.json'
+[ordered]@{
+    Timestamp           = $timestamp
+    ApiDestination      = $ApiDestination
+    FrontendDestination = $FrontendDestination
+    ApiAppPool          = $ApiAppPool
+    FrontendAppPool     = $FrontendAppPool
+    FrontendService     = $FrontendService
+    BackupRoot          = $BackupRoot
+    BackupRetention     = $BackupRetention
+    Purge               = [bool]$Purge
+    Commit              = (git -C $repositoryRoot rev-parse --short HEAD)
+} | ConvertTo-Json | Set-Content -LiteralPath $manifestLocal -Encoding UTF8
 
-        try {
-            foreach ($deployment in @(
-                @{ Source = (Join-Path $staging 'backend'); Destination = $apiDestination },
-                @{ Source = (Join-Path $staging 'frontend'); Destination = $frontendDestination }
-            )) {
-                New-Item -ItemType Directory -Path $deployment.Destination -Force | Out-Null
-                robocopy $deployment.Source $deployment.Destination /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NP
-                if ($LASTEXITCODE -gt 7) { throw "robocopy fallo al copiar a $($deployment.Destination) (codigo $LASTEXITCODE)." }
-            }
-        }
-        finally {
-            if ($frontendService -and (Get-Service -Name $frontendService -ErrorAction SilentlyContinue)) {
-                Start-Service -Name $frontendService
-            }
-            foreach ($pool in @($apiAppPool, $frontendAppPool) | Where-Object { $_ }) {
-                Start-WebAppPool -Name $pool
-            }
-            Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-finally {
-    if ($session) { Remove-PSSession $session }
-}
+# -EncodedCommand funciona igual si el shell por defecto del OpenSSH remoto es cmd o PowerShell.
+$mkdir = "New-Item -ItemType Directory -Force -Path '$remoteStaging' | Out-Null"
+$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($mkdir))
+Invoke-Checked { ssh @sshArgs $sshTarget "powershell -NoProfile -NonInteractive -EncodedCommand $encoded" } "Creando staging remoto $remoteStaging"
 
-Write-Host '`nDespliegue Stage completado.' -ForegroundColor Green
+$filesToCopy = @(
+    (Join-Path $publishRoot 'backend-stage.zip'),
+    (Join-Path $publishRoot 'frontend-stage.zip'),
+    $manifestLocal,
+    $remoteScriptLocal
+)
+Invoke-Checked { scp @scpArgs @filesToCopy "${sshTarget}:$remoteStagingScp" } 'Copiando paquetes .zip al Stage (scp)'
+
+$remoteCmd = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$remoteStaging\Deploy-Stage.Remote.ps1`" -ManifestPath `"$remoteStaging\manifest.json`""
+Invoke-Checked { ssh @sshArgs $sshTarget $remoteCmd } 'Deteniendo IIS/servicio, backup y extraccion en Stage'
+
+Write-Host "`nDespliegue Stage completado. Backup remoto: $BackupRoot\$timestamp" -ForegroundColor Green

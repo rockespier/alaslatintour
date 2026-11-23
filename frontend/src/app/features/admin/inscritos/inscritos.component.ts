@@ -28,7 +28,10 @@ interface InscritoRow {
   notas: string;
 }
 
-interface EventoOption { id: string; nombre: string; circuitId: string; }
+interface EventoOption { id: string; nombre: string; circuitId: string; fechaInicio: string; fechaFin: string; enrolledCount: number; estado: string; }
+// En los filtros de inscritos se ocultan solo los eventos cancelados o en borrador (inactivos).
+const ESTADOS_EVENTO_OCULTOS = new Set(['Cancelado', 'Borrador']);
+const esEventoVisible = (e: EventoOption): boolean => !ESTADOS_EVENTO_OCULTOS.has(e.estado);
 interface CircuitoOption { id: string; nombre: string; temporada: number | null; }
 interface CategoriaOption { id: string; nombre: string; }
 
@@ -567,7 +570,9 @@ export class InscritosComponent implements OnInit {
 
   eventosFiltrados(): EventoOption[] {
     const circuitoId = this.filterCircuito;
-    return circuitoId ? this.eventos().filter(e => e.circuitId === circuitoId) : this.eventos();
+    return this.eventos()
+      .filter(e => esEventoVisible(e) && (!circuitoId || e.circuitId === circuitoId))
+      .sort((a, b) => (Date.parse(a.fechaInicio) || 0) - (Date.parse(b.fechaInicio) || 0));
   }
 
   expanded = signal<string | null>(null);
@@ -611,12 +616,47 @@ export class InscritosComponent implements OnInit {
       this.categoriasGlobal = (categoriesRes?.data ?? []).map((c: any) => ({ id: c.id, nombre: c.nombre }));
       this.categorias.set(this.categoriasGlobal);
       this.circuitos.set((circuitsRes?.data ?? []).map((c: any) => ({ id: c.id, nombre: c.nombre, temporada: c.temporada ?? null })));
+      await this.aplicarFiltrosPorDefecto();
       await this.loadInscritos();
     } catch {
       this.showToast('Error al cargar los inscritos');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  // Preselecciona el evento actual según la fecha de hoy (en curso; si no hay,
+  // el próximo; si no, el último realizado) y su circuito. Sin eventos, usa el
+  // circuito de la temporada en curso.
+  private async aplicarFiltrosPorDefecto(): Promise<void> {
+    const evento = this.eventoActual();
+    if (evento) {
+      this.filterCircuito = evento.circuitId;
+      this.filterEvento = evento.id;
+      await this.loadCategoriasForEvento();
+      return;
+    }
+    const year = new Date().getFullYear();
+    this.filterCircuito = this.circuitos().find(c => c.temporada === year)?.id ?? '';
+  }
+
+  private eventoActual(): EventoOption | null {
+    const now = new Date();
+    const hoy = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const dia = (iso: string) => {
+      const d = (iso ?? '').slice(0, 10);
+      return d ? Date.parse(`${d}T00:00:00Z`) : NaN;
+    };
+    const candidatos = this.eventos()
+      .filter(e => esEventoVisible(e) && !Number.isNaN(dia(e.fechaInicio)))
+      .map(e => ({ e, ini: dia(e.fechaInicio), fin: Number.isNaN(dia(e.fechaFin)) ? dia(e.fechaInicio) : dia(e.fechaFin) }));
+
+    const enCurso = candidatos.filter(x => x.ini <= hoy && hoy <= x.fin).sort((a, b) => a.ini - b.ini)[0];
+    if (enCurso) return enCurso.e;
+    const proximo = candidatos.filter(x => x.ini > hoy).sort((a, b) => a.ini - b.ini)[0];
+    if (proximo) return proximo.e;
+    const ultimo = candidatos.filter(x => x.fin < hoy).sort((a, b) => b.fin - a.fin)[0];
+    return ultimo?.e ?? null;
   }
 
   // Recorre todas las páginas para que los selectores de evento no omitan
@@ -628,7 +668,15 @@ export class InscritosComponent implements OnInit {
     for (;;) {
       const res = await this.api.get<any>(`/events?limit=${limit}&page=${page}`);
       const data: any[] = res?.data ?? [];
-      all.push(...data.map((e: any) => ({ id: e.id, nombre: e.nombre, circuitId: e.circuitId })));
+      all.push(...data.map((e: any) => ({
+        id: e.id,
+        nombre: e.nombre,
+        circuitId: e.circuitId,
+        fechaInicio: e.fechaInicio ?? '',
+        fechaFin: e.fechaFin ?? '',
+        enrolledCount: e.enrolledCount ?? 0,
+        estado: e.estado ?? '',
+      })));
       const totalItems: number = res?.pagination?.totalItems ?? all.length;
       if (data.length === 0 || all.length >= totalItems) break;
       page += 1;
@@ -887,7 +935,9 @@ export class InscritosComponent implements OnInit {
 
   puestosEventosFiltrados(): EventoOption[] {
     const circuitoId = this.puestosCircuitoId;
-    return circuitoId ? this.eventos().filter(e => e.circuitId === circuitoId) : this.eventos();
+    return this.eventos()
+      .filter(e => e.enrolledCount > 0 && (!circuitoId || e.circuitId === circuitoId))
+      .sort((a, b) => (Date.parse(a.fechaInicio) || 0) - (Date.parse(b.fechaInicio) || 0));
   }
 
   onPuestosCircuitoChange(): void {
