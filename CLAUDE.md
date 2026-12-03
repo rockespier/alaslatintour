@@ -1,3 +1,10 @@
+<!-- Contexto del vault de la agencia. No se importa @AGENTS.md porque este archivo ya contiene el mismo SDD. -->
+@~/Agencia/30-clientes/alas-latin-tour/_cliente.md
+@~/Agencia/30-clientes/alas-latin-tour/proyectos/alas-plataforma/_proyecto.md
+@~/Agencia/30-clientes/alas-latin-tour/proyectos/alas-plataforma/estado.md
+
+---
+
 ## Documento SDD: Plataforma ALAS Latin Tour PWA
 ## 1. Visión: Qué hace el producto y qué problema resuelve
 El producto es la nueva plataforma web oficial del ALAS Global Tour (Asociación Latinoamericana de Surfistas Profesionales). Se trata de una solución integral web y móvil (PWA) que centraliza el contenido corporativo, las noticias, la gestión de eventos, el ranking de surfistas y los procesos de inscripción de competencias.
