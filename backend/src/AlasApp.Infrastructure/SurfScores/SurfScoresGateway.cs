@@ -1,7 +1,9 @@
 using AlasApp.Application.Abstractions.Persistence;
 using AlasApp.Application.Abstractions.Services;
 using AlasApp.Application.AdminSettings;
+using AlasApp.Application.Rankings;
 using AlasApp.Application.Rankings.Models;
+using AlasApp.Domain.Entities;
 using AlasApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +31,10 @@ public sealed class SurfScoresGateway(
                 BestResultsCount = x.Category != null ? x.Category.BestResultsCount : bestResultsCount,
                 EventId = x.EventId,
                 EventYear = x.Event != null ? x.Event.FechaInicio.Year : 0,
+                EventDate = x.Event != null ? x.Event.FechaInicio : default,
+                EventName = x.Event != null ? x.Event.Nombre : string.Empty,
+                EventCity = x.Event != null ? x.Event.Ciudad : string.Empty,
+                EventCountry = x.Event != null ? x.Event.Pais : string.Empty,
                 x.CompetitorId,
                 CompetitorName = x.Competitor != null ? x.Competitor.Nombre + " " + x.Competitor.Apellido : string.Empty,
                 Country = x.Competitor != null ? x.Competitor.Pais : string.Empty,
@@ -50,7 +56,11 @@ public sealed class SurfScoresGateway(
                 .ToHashSet()
             : null;
 
+        // Ordenado por fecha: define el orden de las columnas y que evento cuenta ante un empate.
         var eventRows = rawEventRows
+            .OrderBy(x => x.EventDate)
+            .ThenBy(x => x.EventName, StringComparer.Ordinal)
+            .ThenBy(x => x.EventId)
             .Select(x => new
             {
                 x.CategoryId,
@@ -58,6 +68,9 @@ public sealed class SurfScoresGateway(
                 x.BestResultsCount,
                 x.EventId,
                 x.EventYear,
+                x.EventName,
+                x.EventCity,
+                x.EventCountry,
                 x.CompetitorId,
                 x.CompetitorName,
                 x.Country,
@@ -77,6 +90,11 @@ public sealed class SurfScoresGateway(
                 var resultsToCount = settings.Ranking.UseStageDropPercentageFormula
                     ? Math.Max(1, stageCount - (int)Math.Floor(stageCount * 0.30m + 0.5m))
                     : categoryBestResultsCount;
+
+                var rankedEvents = group
+                    .DistinctBy(x => x.EventId)
+                    .Select(x => new RankedEvent(x.EventId, x.EventName, $"{x.EventCity}, {x.EventCountry}"))
+                    .ToList();
 
                 List<RankingEntryDto> entries;
                 if (settings.Ranking.UseStageDropPercentageFormula)
@@ -98,13 +116,15 @@ public sealed class SurfScoresGateway(
                             c.Key.CompetitorName,
                             c.Key.Country,
                             SortedPoints = c.Select(x => x.Points).OrderByDescending(p => p).ToList(),
-                            Events = c.Select(x => x.EventId).Distinct().Count()
+                            Events = c.Select(x => x.EventId).Distinct().Count(),
+                            EventPoints = RankingScoreCalculator.MarkCounted(c.Select(x => (x.EventId, x.Points)), resultsToCount)
                         })
                         .Select(c => new
                         {
                             c.CompetitorName,
                             c.Country,
                             c.Events,
+                            c.EventPoints,
                             Points = c.SortedPoints.Take(resultsToCount).Sum(),
                             TieBreakSums = tieBreakKs.Select(k => c.SortedPoints.Take(k).Sum()).ToList()
                         })
@@ -129,7 +149,8 @@ public sealed class SurfScoresGateway(
                             x.Country,
                             x.Points,
                             x.Events,
-                            index == 0 ? 0 : -index))
+                            index == 0 ? 0 : -index,
+                            x.EventPoints))
                         .ToList();
                 }
                 else
@@ -144,7 +165,8 @@ public sealed class SurfScoresGateway(
                                 .OrderByDescending(x => x.Points)
                                 .Take(resultsToCount)
                                 .Sum(x => x.Points),
-                            Events = competitor.Select(x => x.EventId).Distinct().Count()
+                            Events = competitor.Select(x => x.EventId).Distinct().Count(),
+                            EventPoints = RankingScoreCalculator.MarkCounted(competitor.Select(x => (x.EventId, x.Points)), resultsToCount)
                         })
                         .OrderByDescending(x => x.Points)
                         .ThenByDescending(x => x.Events)
@@ -155,7 +177,8 @@ public sealed class SurfScoresGateway(
                             x.Country,
                             x.Points,
                             x.Events,
-                            index == 0 ? 0 : -index))
+                            index == 0 ? 0 : -index,
+                            x.EventPoints))
                         .ToList();
                 }
 
@@ -163,7 +186,8 @@ public sealed class SurfScoresGateway(
                     group.Key.CategoryId,
                     string.IsNullOrWhiteSpace(group.Key.CategoryName) ? "Categoria" : group.Key.CategoryName,
                     group.Key.EventYear,
-                    entries);
+                    entries,
+                    rankedEvents);
             })
             .Where(x => x.Entries.Count > 0)
             .ToList();

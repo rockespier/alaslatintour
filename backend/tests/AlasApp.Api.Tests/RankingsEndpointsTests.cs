@@ -1,3 +1,9 @@
+using AlasApp.Application.Abstractions.Persistence;
+using AlasApp.Application.AdminSettings;
+using AlasApp.Application.AdminSettings.Models;
+using AlasApp.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -146,6 +152,152 @@ public sealed class RankingsEndpointsTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(500, winner.GetProperty("points").GetInt32());
     }
 
+    [Fact]
+    public async Task GetRanking_ShouldExposePointsPerEvent_AndMarkWhichOnesCount()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+
+        var circuitId = await CreateCircuitAsync("Ranking Event Points", "ALAS-RANK-EVPTS-26", "Activo");
+        var categoryId = await CreateCategoryAsync(bestResultsCount: 1);
+        // Se crean en orden inverso a la fecha: las columnas deben ordenarse por fecha.
+        var laterEventId = await CreateEventAsync(circuitId, "Later Event", "EVPTS-2-26", "2026-09-10", "2026-09-12");
+        var earlierEventId = await CreateEventAsync(circuitId, "Earlier Event", "EVPTS-1-26", "2026-03-10", "2026-03-12");
+        await CreateEventAsync(circuitId, "Without Results", "EVPTS-3-26", "2026-10-10", "2026-10-12");
+
+        await AssignCategoryToEventAsync(laterEventId, categoryId);
+        await AssignCategoryToEventAsync(earlierEventId, categoryId);
+
+        var winnerId = await CreateCompetitorAsync("Elena", "Points", "Peru");
+        var absentId = await CreateCompetitorAsync("Rosa", "Absent", "Chile");
+
+        await CreatePaidInscriptionAsync(winnerId, earlierEventId, categoryId);
+        await CreatePaidInscriptionAsync(winnerId, laterEventId, categoryId);
+        await CreatePaidInscriptionAsync(absentId, earlierEventId, categoryId);
+
+        await UpsertEventResultsAsync(earlierEventId, categoryId, (winnerId, "2", 250), (absentId, "1", 300));
+        await UpsertEventResultsAsync(laterEventId, categoryId, (winnerId, "1", 500));
+
+        var response = await _client.GetAsync($"/v1/rankings?categoryId={categoryId}&year=2026&page=1&limit=10&circuitId={circuitId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        var events = json.RootElement.GetProperty("rankedEvents").EnumerateArray().ToList();
+        Assert.Equal([earlierEventId, laterEventId], events.Select(x => x.GetProperty("id").GetString()));
+        Assert.Equal("Earlier Event", events[0].GetProperty("name").GetString());
+        Assert.Equal("Lima, Perú", events[0].GetProperty("location").GetString());
+
+        var data = json.RootElement.GetProperty("data");
+        Assert.Equal("Elena Points", data[0].GetProperty("name").GetString());
+        Assert.Equal(500, data[0].GetProperty("points").GetInt32());
+        Assert.Equal(
+            [(earlierEventId, 250, false), (laterEventId, 500, true)],
+            ReadEventPoints(data[0]));
+        Assert.Equal([(earlierEventId, 300, true)], ReadEventPoints(data[1]));
+    }
+
+    [Fact]
+    public async Task GetRanking_EventPoints_FollowStageDropFormulaAndPrimeBonus()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        await SaveRankingSettingsAsync(x => x with { UseStageDropPercentageFormula = true });
+        try
+        {
+            var (circuitId, categoryId, eventIds) = await SeedThreeEventsAsync("DROP");
+
+            var entry = await ReadFirstEntryAsync(circuitId, categoryId);
+
+            // 3 etapas menos el 30% = cuentan 2. Prime: 400 + 10% = 440.
+            Assert.Equal([(eventIds[0], 440, true), (eventIds[1], 100, false), (eventIds[2], 300, true)], ReadEventPoints(entry));
+            Assert.Equal(740, entry.GetProperty("points").GetInt32());
+        }
+        finally
+        {
+            await SaveRankingSettingsAsync(x => x);
+        }
+    }
+
+    [Fact]
+    public async Task GetRanking_EventPoints_AreZeroWithoutPaidMembership()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        await SaveRankingSettingsAsync(x => x with { ExcludeCompetitorsWithoutMembership = true });
+        try
+        {
+            var (circuitId, categoryId, eventIds) = await SeedThreeEventsAsync("MEMB");
+
+            var entry = await ReadFirstEntryAsync(circuitId, categoryId);
+
+            Assert.Equal(eventIds.Select(id => ((string?)id, 0, false)), ReadEventPoints(entry));
+            Assert.Equal(0, entry.GetProperty("points").GetInt32());
+        }
+        finally
+        {
+            await SaveRankingSettingsAsync(x => x);
+        }
+    }
+
+    [Fact]
+    public async Task GetRanking_SavedBeforeEventDetail_StillLoadsWithoutColumns()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        var (circuitId, categoryId, _) = await SeedThreeEventsAsync("OLD");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            // Valor que la migracion deja en las filas ya existentes.
+            var db = scope.ServiceProvider.GetRequiredService<AlasAppDbContext>();
+            await db.Database.ExecuteSqlRawAsync("UPDATE RankingSnapshots SET EventsJson = DEFAULT; UPDATE RankingSnapshotEntries SET EventPointsJson = DEFAULT;");
+        }
+
+        var response = await _client.GetAsync($"/v1/rankings?categoryId={categoryId}&year=2026&circuitId={circuitId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(0, json.RootElement.GetProperty("rankedEvents").GetArrayLength());
+        Assert.Equal(0, json.RootElement.GetProperty("data")[0].GetProperty("eventPoints").GetArrayLength());
+    }
+
+    private async Task<(string CircuitId, string CategoryId, string[] EventIds)> SeedThreeEventsAsync(string code)
+    {
+        var circuitId = await CreateCircuitAsync($"Ranking {code}", $"ALAS-RANK-{code}-26", "Activo");
+        var categoryId = await CreateCategoryAsync();
+        var competitorId = await CreateCompetitorAsync("Mia", code, "Peru");
+        var eventIds = new List<string>();
+        int[] points = [400, 100, 300];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var eventId = await CreateEventAsync(circuitId, $"{code} {i}", $"{code}-{i}-26", $"2026-0{i + 3}-10", $"2026-0{i + 3}-12", i == 0 ? "Prime" : "Regular");
+            await AssignCategoryToEventAsync(eventId, categoryId);
+            await CreatePaidInscriptionAsync(competitorId, eventId, categoryId);
+            await UpsertEventResultsAsync(eventId, categoryId, (competitorId, "1", points[i]));
+            eventIds.Add(eventId);
+        }
+
+        return (circuitId, categoryId, eventIds.ToArray());
+    }
+
+    private async Task<JsonElement> ReadFirstEntryAsync(string circuitId, string categoryId)
+    {
+        var response = await _client.GetAsync($"/v1/rankings?categoryId={categoryId}&year=2026&circuitId={circuitId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("data")[0].Clone();
+    }
+
+    private async Task SaveRankingSettingsAsync(Func<RankingSettingsDto, RankingSettingsDto> change)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var defaults = AdminSettingsDefaults.Create();
+        var json = AdminSettingsSerializer.Serialize(defaults with { Ranking = change(defaults.Ranking) });
+        await scope.ServiceProvider.GetRequiredService<IAdminSettingsRepository>()
+            .UpsertJsonAsync(AdminSettingsDefaults.SettingsKey, json, DateTimeOffset.UtcNow, CancellationToken.None);
+        await scope.ServiceProvider.GetRequiredService<AlasAppDbContext>().SaveChangesAsync();
+    }
+
+    private static List<(string?, int, bool)> ReadEventPoints(JsonElement entry)
+        => entry.GetProperty("eventPoints").EnumerateArray()
+            .Select(x => (x.GetProperty("eventId").GetString(), x.GetProperty("points").GetInt32(), x.GetProperty("counts").GetBoolean()))
+            .ToList();
+
     private Task<string> CreateCircuitAsync()
         => CreateCircuitAsync("Ranking Tour", "ALAS-RANK-26", "Activo");
 
@@ -185,14 +337,15 @@ public sealed class RankingsEndpointsTests : IClassFixture<CustomWebApplicationF
     private Task<string> CreateEventAsync(string circuitId)
         => CreateEventAsync(circuitId, "Ranking Pro", "RANKING-PRO-26");
 
-    private async Task<string> CreateEventAsync(string circuitId, string nombre, string surfScoresCode)
+    private async Task<string> CreateEventAsync(string circuitId, string nombre, string surfScoresCode, string fechaInicio = "2026-08-10", string fechaFin = "2026-08-12", string eventType = "Regular")
     {
         var response = await _client.PostAsJsonAsync("/v1/events", new
         {
             nombre,
             circuitId,
-            fechaInicio = "2026-08-10",
-            fechaFin = "2026-08-12",
+            fechaInicio,
+            fechaFin,
+            eventType,
             pais = "Perú",
             ciudad = "Lima",
             playa = "Punta Rocas",

@@ -142,6 +142,8 @@
     "season": "Season:",
     "live": "Live",
     "competitors": "{{ count }} competitors",
+    "countedLabel": "In blue:",
+    "countedHint": "points that count toward the total. In grey: dropped results.",
     "loading": "Loading ranking...",
     "error": "The ranking could not be loaded.",
     "retry": "Retry",

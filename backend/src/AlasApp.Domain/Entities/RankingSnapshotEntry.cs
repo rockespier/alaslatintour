@@ -17,7 +17,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         int position,
         int points,
         int events,
-        int? variation)
+        int? variation,
+        IReadOnlyList<RankingEventScore> eventPoints)
     {
         Id = id;
         RankingSnapshotId = rankingSnapshotId;
@@ -27,6 +28,7 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         Points = points;
         Events = events;
         Variation = variation;
+        EventPoints = eventPoints;
     }
 
     public Guid RankingSnapshotId { get; private set; }
@@ -45,6 +47,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
 
     public int? Variation { get; private set; }
 
+    public IReadOnlyList<RankingEventScore> EventPoints { get; private set; } = [];
+
     public static RankingSnapshotEntry Create(
         Guid rankingSnapshotId,
         string competitorName,
@@ -52,7 +56,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         int position,
         int points,
         int events,
-        int? variation)
+        int? variation,
+        IReadOnlyList<RankingEventScore>? eventPoints = null)
     {
         Validate(rankingSnapshotId, competitorName, country, position, points, events);
 
@@ -64,7 +69,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
             position,
             points,
             events,
-            variation);
+            variation,
+            eventPoints ?? []);
     }
 
     private static void Validate(

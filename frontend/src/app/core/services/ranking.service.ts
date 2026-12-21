@@ -9,6 +9,19 @@ export interface RankingCategory {
   availableYears: number[];
 }
 
+/** Evento con resultados en la categoría: una columna de la tabla. */
+export interface RankingEvent {
+  id: string;
+  name: string;
+  location: string;
+}
+
+export interface RankingScore {
+  points: number;
+  /** True si estos puntos suman al total. */
+  counts: boolean;
+}
+
 export interface RankingRow {
   position: number;
   name: string;
@@ -17,6 +30,8 @@ export interface RankingRow {
   points: number;
   events: number;
   change: number;
+  /** Un puntaje por evento, en el mismo orden que RankingResult.events. */
+  scores: RankingScore[];
 }
 
 export interface RankingResult {
@@ -25,6 +40,7 @@ export interface RankingResult {
   year: number;
   cachedAt: Date | null;
   attribution: string;
+  events: RankingEvent[];
   rows: RankingRow[];
   totalPages: number;
   currentPage: number;
@@ -58,14 +74,22 @@ export class RankingService {
 
     const res = await this.api.get<any>(path);
 
+    const events: RankingEvent[] = (res?.rankedEvents ?? []).map((e: any) => ({
+      id: e.id ?? '',
+      name: e.name ?? '',
+      location: e.location ?? '',
+    }));
+
     return {
       categoryId: res?.categoryId ?? categoryId,
       categoryName: res?.categoryName ?? '',
       year: res?.year ?? new Date().getFullYear(),
       cachedAt: res?.cachedAt ? new Date(res.cachedAt) : null,
       attribution: res?.attribution ?? 'Results by SurfScores.com',
+      events,
       rows: (res?.data ?? []).map((e: any, i: number): RankingRow => {
         const country = e.country ?? '';
+        const byEvent = new Map<string, any>((e.eventPoints ?? []).map((p: any) => [p.eventId, p]));
         return {
           position: e.pos ?? i + 1,
           name: e.name ?? '',
@@ -74,6 +98,10 @@ export class RankingService {
           points: e.points ?? 0,
           events: e.events ?? 0,
           change: e.variation ?? 0,
+          scores: events.map(event => ({
+            points: byEvent.get(event.id)?.points ?? 0,
+            counts: byEvent.get(event.id)?.counts ?? false,
+          })),
         };
       }),
       totalPages: res?.pagination?.totalPages ?? 1,

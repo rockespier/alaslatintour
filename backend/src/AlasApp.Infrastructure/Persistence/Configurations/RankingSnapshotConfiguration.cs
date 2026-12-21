@@ -22,6 +22,11 @@ public sealed class RankingSnapshotConfiguration : IEntityTypeConfiguration<Rank
         builder.Property(x => x.CachedAtUtc)
             .IsRequired();
 
+        builder.Property(x => x.RankedEvents)
+            .HasColumnName("EventsJson")
+            .HasJsonListConversion()
+            .IsRequired();
+
         builder.Property(x => x.CreatedAtUtc).IsRequired();
         builder.Property(x => x.UpdatedAtUtc).IsRequired();
 

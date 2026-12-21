@@ -795,12 +795,16 @@ public static class ApiContractMapper
                 dto.Pagination.ItemsPerPage,
                 dto.Pagination.TotalItems,
                 dto.Pagination.TotalPages),
+            dto.RankedEvents.Select(x => new Generated.RankedEvent(x.Id.ToString(), x.Location, x.Name)).ToList(),
             dto.Year);
     }
 
     public static Generated.RankingEntry ToContract(RankingEntryDto dto)
     {
-        return new Generated.RankingEntry(dto.Country, dto.Events, dto.Name, dto.Points, dto.Pos, dto.Variation);
+        return new Generated.RankingEntry(
+            dto.Country,
+            dto.EventPoints.Select(x => new Generated.RankingEventPoints(x.Counts, x.EventId.ToString(), x.Points)).ToList(),
+            dto.Events, dto.Name, dto.Points, dto.Pos, dto.Variation);
     }
 
     public static Generated.Response7 ToContract(IReadOnlyCollection<RankingCategoryAvailabilityDto> categories)

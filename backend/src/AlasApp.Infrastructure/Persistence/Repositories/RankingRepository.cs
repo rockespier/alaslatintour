@@ -29,7 +29,7 @@ public sealed class RankingRepository(AlasAppDbContext dbContext) : IRankingRepo
             .OrderBy(x => x.Position)
             .Skip((page - 1) * limit)
             .Take(limit)
-            .Select(x => new RankingEntryDto(x.Position, x.CompetitorName, x.Country, x.Points, x.Events, x.Variation))
+            .Select(x => new RankingEntryDto(x.Position, x.CompetitorName, x.Country, x.Points, x.Events, x.Variation, x.EventPoints))
             .ToList();
 
         return new RankingDto(
@@ -42,7 +42,8 @@ public sealed class RankingRepository(AlasAppDbContext dbContext) : IRankingRepo
                 page,
                 limit,
                 totalItems,
-                limit == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)limit)));
+                limit == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)limit)),
+            snapshot.RankedEvents);
     }
 
     public async Task<IReadOnlyCollection<RankingCategoryAvailabilityDto>> ListAvailableCategoriesAsync(Guid circuitId, CancellationToken cancellationToken)

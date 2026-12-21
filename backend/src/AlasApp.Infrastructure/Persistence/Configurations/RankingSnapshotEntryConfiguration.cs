@@ -23,6 +23,10 @@ public sealed class RankingSnapshotEntryConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Position).IsRequired();
         builder.Property(x => x.Points).IsRequired();
         builder.Property(x => x.Events).IsRequired();
+        builder.Property(x => x.EventPoints)
+            .HasColumnName("EventPointsJson")
+            .HasJsonListConversion()
+            .IsRequired();
         builder.Property(x => x.CreatedAtUtc).IsRequired();
         builder.Property(x => x.UpdatedAtUtc).IsRequired();
 

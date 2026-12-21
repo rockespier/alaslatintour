@@ -7747,6 +7747,8 @@ export class RankingEntry implements IRankingEntry {
     events?: number;
     /** Variación de posición vs. semana anterior (positivo = subió) */
     variation?: number | undefined;
+    /** Puntos por evento; se omiten los eventos en los que no compitió */
+    eventPoints?: RankingEventPoints[];
 
     [key: string]: any;
 
@@ -7771,6 +7773,11 @@ export class RankingEntry implements IRankingEntry {
             this.points = _data["points"];
             this.events = _data["events"];
             this.variation = _data["variation"];
+            if (Array.isArray(_data["eventPoints"])) {
+                this.eventPoints = [] as any;
+                for (let item of _data["eventPoints"])
+                    this.eventPoints!.push(RankingEventPoints.fromJS(item));
+            }
         }
     }
 
@@ -7793,6 +7800,11 @@ export class RankingEntry implements IRankingEntry {
         data["points"] = this.points;
         data["events"] = this.events;
         data["variation"] = this.variation;
+        if (Array.isArray(this.eventPoints)) {
+            data["eventPoints"] = [];
+            for (let item of this.eventPoints)
+                data["eventPoints"].push(item ? item.toJSON() : undefined as any);
+        }
         return data;
     }
 }
@@ -7805,6 +7817,124 @@ export interface IRankingEntry {
     events?: number;
     /** Variación de posición vs. semana anterior (positivo = subió) */
     variation?: number | undefined;
+    /** Puntos por evento; se omiten los eventos en los que no compitió */
+    eventPoints?: RankingEventPoints[];
+
+    [key: string]: any;
+}
+
+export class RankingEventPoints implements IRankingEventPoints {
+    eventId?: string;
+    /** Puntos finales del evento, con bonos aplicados */
+    points?: number;
+    /** True si estos puntos suman al total del ranking */
+    counts?: boolean;
+
+    [key: string]: any;
+
+    constructor(data?: IRankingEventPoints) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            for (var property in _data) {
+                if (_data.hasOwnProperty(property))
+                    this[property] = _data[property];
+            }
+            this.eventId = _data["eventId"];
+            this.points = _data["points"];
+            this.counts = _data["counts"];
+        }
+    }
+
+    static fromJS(data: any): RankingEventPoints {
+        data = typeof data === 'object' ? data : {};
+        let result = new RankingEventPoints();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        for (var property in this) {
+            if (this.hasOwnProperty(property))
+                data[property] = this[property];
+        }
+        data["eventId"] = this.eventId;
+        data["points"] = this.points;
+        data["counts"] = this.counts;
+        return data;
+    }
+}
+
+export interface IRankingEventPoints {
+    eventId?: string;
+    /** Puntos finales del evento, con bonos aplicados */
+    points?: number;
+    /** True si estos puntos suman al total del ranking */
+    counts?: boolean;
+
+    [key: string]: any;
+}
+
+export class RankedEvent implements IRankedEvent {
+    id?: string;
+    name?: string;
+    location?: string;
+
+    [key: string]: any;
+
+    constructor(data?: IRankedEvent) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            for (var property in _data) {
+                if (_data.hasOwnProperty(property))
+                    this[property] = _data[property];
+            }
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.location = _data["location"];
+        }
+    }
+
+    static fromJS(data: any): RankedEvent {
+        data = typeof data === 'object' ? data : {};
+        let result = new RankedEvent();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        for (var property in this) {
+            if (this.hasOwnProperty(property))
+                data[property] = this[property];
+        }
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["location"] = this.location;
+        return data;
+    }
+}
+
+export interface IRankedEvent {
+    id?: string;
+    name?: string;
+    location?: string;
 
     [key: string]: any;
 }
@@ -7817,6 +7947,8 @@ export class RankingResponse implements IRankingResponse {
     /** Campo obligatorio por contrato con SurfScores; debe mostrarse en toda UI que presente estos datos */
     attribution?: string;
     data?: RankingEntry[];
+    /** Eventos con resultados en la categoría, ordenados por fecha */
+    rankedEvents?: RankedEvent[];
     pagination?: PaginationMeta;
 
     [key: string]: any;
@@ -7846,6 +7978,11 @@ export class RankingResponse implements IRankingResponse {
                 for (let item of _data["data"])
                     this.data!.push(RankingEntry.fromJS(item));
             }
+            if (Array.isArray(_data["rankedEvents"])) {
+                this.rankedEvents = [] as any;
+                for (let item of _data["rankedEvents"])
+                    this.rankedEvents!.push(RankedEvent.fromJS(item));
+            }
             this.pagination = _data["pagination"] ? PaginationMeta.fromJS(_data["pagination"]) : undefined as any;
         }
     }
@@ -7873,6 +8010,11 @@ export class RankingResponse implements IRankingResponse {
             for (let item of this.data)
                 data["data"].push(item ? item.toJSON() : undefined as any);
         }
+        if (Array.isArray(this.rankedEvents)) {
+            data["rankedEvents"] = [];
+            for (let item of this.rankedEvents)
+                data["rankedEvents"].push(item ? item.toJSON() : undefined as any);
+        }
         data["pagination"] = this.pagination ? this.pagination.toJSON() : undefined as any;
         return data;
     }
@@ -7886,6 +8028,8 @@ export interface IRankingResponse {
     /** Campo obligatorio por contrato con SurfScores; debe mostrarse en toda UI que presente estos datos */
     attribution?: string;
     data?: RankingEntry[];
+    /** Eventos con resultados en la categoría, ordenados por fecha */
+    rankedEvents?: RankedEvent[];
     pagination?: PaginationMeta;
 
     [key: string]: any;

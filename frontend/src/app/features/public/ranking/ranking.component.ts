@@ -1,8 +1,8 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { TranslocoModule, provideTranslocoScope } from '@jsverse/transloco';
+import { LocaleFormatService } from '../../../core/i18n/locale-format.service';
 import { SeoService } from '../../../core/i18n/seo.service';
-import { RankingService, RankingCategory, RankingRow } from '../../../core/services/ranking.service';
+import { RankingService, RankingCategory, RankingEvent, RankingRow } from '../../../core/services/ranking.service';
 import { SurfscoresCreditComponent } from '../../../shared/components/surfscores-credit/surfscores-credit.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
@@ -14,7 +14,7 @@ interface Circuit { id: string; nombre: string; temporada?: number; estado?: str
 @Component({
   selector: 'app-ranking',
   standalone: true,
-  imports: [DecimalPipe, SurfscoresCreditComponent, LoadingSpinnerComponent, PaginationComponent, TranslocoModule],
+  imports: [SurfscoresCreditComponent, LoadingSpinnerComponent, PaginationComponent, TranslocoModule],
   providers: [provideTranslocoScope('public')],
   template: `
     <!-- Hero -->
@@ -112,11 +112,14 @@ interface Circuit { id: string; nombre: string; temporada?: number; estado?: str
                 <thead class="bg-navy-mid/40 font-accent uppercase tracking-wider text-text-muted text-xs">
                   <tr>
                     <th class="px-4 py-3 text-left w-12">{{ 'public.home.ranking.pos' | transloco }}</th>
-                    <th class="px-4 py-3 text-left">{{ 'public.home.ranking.surfer' | transloco }}</th>
+                    <th class="px-4 py-3 text-left sticky left-0 z-10 bg-[color-mix(in_srgb,var(--color-navy-mid)_40%,var(--color-navy-dark))]">{{ 'public.home.ranking.surfer' | transloco }}</th>
                     <th class="px-4 py-3 text-left hidden sm:table-cell">{{ 'public.home.ranking.country' | transloco }}</th>
+                    @for (event of events(); track event.id) {
+                      <th scope="col" class="px-3 py-3 text-right">
+                        <abbr class="no-underline cursor-help" [title]="event.name + ' · ' + event.location">{{ $index + 1 }}</abbr>
+                      </th>
+                    }
                     <th class="px-4 py-3 text-right">{{ 'public.home.ranking.points' | transloco }}</th>
-                    <th class="px-4 py-3 text-right hidden md:table-cell">{{ 'public.home.ranking.events' | transloco }}</th>
-                    <th class="px-4 py-3 text-right">{{ 'public.home.ranking.change' | transloco }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-navy-mid/50">
@@ -133,26 +136,39 @@ interface Circuit { id: string; nombre: string; temporada?: number; estado?: str
                           {{ row.position }}
                         }
                       </td>
-                      <td class="px-4 py-3">
+                      <td class="px-4 py-3 sticky left-0 z-10 bg-navy-dark">
                         <div class="font-medium">{{ row.name }}</div>
                         <div class="sm:hidden text-xs text-text-muted">{{ row.flag }} {{ row.country }}</div>
                       </td>
                       <td class="px-4 py-3 text-text-muted hidden sm:table-cell">
                         {{ row.flag }} {{ row.country }}
                       </td>
-                      <td class="px-4 py-3 text-right font-heading text-lg">{{ row.points | number }}</td>
-                      <td class="px-4 py-3 text-right text-text-muted hidden md:table-cell">{{ row.events }}</td>
-                      <td class="px-4 py-3 text-right font-medium text-sm"
-                          [class]="row.change > 0 ? 'text-success-brand' : row.change < 0 ? 'text-error-brand' : 'text-text-muted'">
-                        @if (row.change > 0) { ▲{{ row.change }} }
-                        @else if (row.change < 0) { ▼{{ -row.change }} }
-                        @else { — }
-                      </td>
+                      @for (score of row.scores; track $index) {
+                        <td class="px-3 py-3 text-right tabular-nums"
+                            [class]="score.counts ? 'text-cyan-text font-semibold' : 'text-text-muted'">
+                          {{ format.number(score.points) }}
+                        </td>
+                      }
+                      <td class="px-4 py-3 text-right font-heading text-lg tabular-nums">{{ format.number(row.points) }}</td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
+
+            @if (events().length > 0) {
+              <div class="px-4 py-4 border-t border-navy-mid text-xs text-text-muted">
+                <p class="mb-2">
+                  <span class="text-cyan-text font-semibold">{{ 'public.ranking.countedLabel' | transloco }}</span>
+                  {{ 'public.ranking.countedHint' | transloco }}
+                </p>
+                <ol class="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                  @for (event of events(); track event.id) {
+                    <li><span class="text-text-light font-medium">{{ $index + 1 }}</span> = {{ event.name }}, {{ event.location }}</li>
+                  }
+                </ol>
+              </div>
+            }
 
             <!-- Pagination -->
             @if (totalPages() > 1) {
@@ -179,6 +195,7 @@ export class RankingComponent implements OnInit {
   private rankingService = inject(RankingService);
   private api = inject(ApiService);
   private seo = inject(SeoService);
+  readonly format = inject(LocaleFormatService);
 
   readonly currentYear = new Date().getFullYear();
 
@@ -188,6 +205,7 @@ export class RankingComponent implements OnInit {
   availableYears = signal<number[]>([]);
   selectedYear = signal(this.currentYear);
 
+  events = signal<RankingEvent[]>([]);
   rows = signal<RankingRow[]>([]);
   loading = signal(true);
   error = signal(false);
@@ -275,6 +293,7 @@ export class RankingComponent implements OnInit {
     this.error.set(false);
     try {
       const result = await this.rankingService.getRanking(catId, year, page, 20, this.selectedCircuitId() || undefined);
+      this.events.set(result.events);
       this.rows.set(result.rows);
       this.currentPage.set(result.currentPage);
       this.totalPages.set(result.totalPages);
