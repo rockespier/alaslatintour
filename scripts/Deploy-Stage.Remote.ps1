@@ -8,13 +8,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+# Sin TTY, Write-Host/progreso salen como CLIXML por ssh: solo Write-Output.
+$ProgressPreference = 'SilentlyContinue'
 
-function Write-Step([string]$Message) { Write-Host "[remote] $Message" }
+function Write-Step([string]$Message) { Write-Output "[remote] $Message" }
 
 function Invoke-Robocopy {
     param([string]$Source, [string]$Destination, [string[]]$ExtraArgs)
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-    robocopy $Source $Destination @ExtraArgs /COPY:DAT /R:3 /W:2 /NFL /NDL /NP /NJH | Out-Host
+    robocopy $Source $Destination @ExtraArgs /COPY:DAT /R:3 /W:2 /NFL /NDL /NP /NJH
     if ($LASTEXITCODE -gt 7) { throw "robocopy $Source -> $Destination fallo (codigo $LASTEXITCODE)." }
     $global:LASTEXITCODE = 0
 }
@@ -42,13 +44,14 @@ function Start-AppPools([string[]]$Pools) {
                 Start-WebAppPool -Name $pool
             }
         }
-        catch { Write-Warning "No se pudo iniciar App Pool '$pool': $_" }
+        catch { Write-Output "[remote] ADVERTENCIA: No se pudo iniciar App Pool '$pool': $_" }
     }
 }
 
 $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
 $staging = Split-Path -Parent $ManifestPath
-$pools = @($manifest.ApiAppPool, $manifest.FrontendAppPool) | Where-Object { $_ }
+# API y frontend pueden compartir pool: se deduplica.
+$pools = @($manifest.ApiAppPool, $manifest.FrontendAppPool) | Where-Object { $_ } | Select-Object -Unique
 $serviceName = $manifest.FrontendService
 $backupDir = Join-Path $manifest.BackupRoot $manifest.Timestamp
 
@@ -102,11 +105,11 @@ try {
     }
 }
 catch {
-    Write-Warning "Fallo el despliegue: $_"
+    Write-Output "[remote] ADVERTENCIA: Fallo el despliegue: $_"
     foreach ($d in $backedUp) {
-        Write-Warning "Restaurando $($d.Destination) desde backup"
+        Write-Output "[remote] ADVERTENCIA: Restaurando $($d.Destination) desde backup"
         try { Invoke-Robocopy (Join-Path $backupDir $d.Name) $d.Destination @('/MIR') }
-        catch { Write-Warning "Rollback de $($d.Name) fallo: $_" }
+        catch { Write-Output "[remote] ADVERTENCIA: Rollback de $($d.Name) fallo: $_" }
     }
     throw
 }
@@ -114,7 +117,7 @@ finally {
     # 5) Levantar servicio y pools siempre (con version nueva o restaurada).
     if ($service) {
         Write-Step "Iniciando servicio $serviceName"
-        try { Start-Service -Name $serviceName } catch { Write-Warning "No se pudo iniciar '$serviceName': $_" }
+        try { Start-Service -Name $serviceName } catch { Write-Output "[remote] ADVERTENCIA: No se pudo iniciar '$serviceName': $_" }
     }
     if ($pools) { Start-AppPools $pools }
 }
