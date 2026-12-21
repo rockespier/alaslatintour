@@ -7745,7 +7745,7 @@ export class RankingEntry implements IRankingEntry {
     country?: string;
     points?: number;
     events?: number;
-    /** Variación de posición vs. semana anterior (positivo = subió) */
+    /** Variación de posición vs. el ranking antes del último evento (positivo = subió) */
     variation?: number | undefined;
     /** Puntos por evento; se omiten los eventos en los que no compitió */
     eventPoints?: RankingEventPoints[];
@@ -7815,7 +7815,7 @@ export interface IRankingEntry {
     country?: string;
     points?: number;
     events?: number;
-    /** Variación de posición vs. semana anterior (positivo = subió) */
+    /** Variación de posición vs. el ranking antes del último evento (positivo = subió) */
     variation?: number | undefined;
     /** Puntos por evento; se omiten los eventos en los que no compitió */
     eventPoints?: RankingEventPoints[];

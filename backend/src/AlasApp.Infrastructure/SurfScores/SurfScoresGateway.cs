@@ -61,8 +61,7 @@ public sealed class SurfScoresGateway(
             .OrderBy(x => x.EventDate)
             .ThenBy(x => x.EventName, StringComparer.Ordinal)
             .ThenBy(x => x.EventId)
-            .Select(x => new
-            {
+            .Select(x => new ResultRow(
                 x.CategoryId,
                 x.CategoryName,
                 x.BestResultsCount,
@@ -71,13 +70,11 @@ public sealed class SurfScoresGateway(
                 x.EventName,
                 x.EventCity,
                 x.EventCountry,
-                x.CompetitorId,
                 x.CompetitorName,
                 x.Country,
-                Points = paidMembershipByEvent is not null && !paidMembershipByEvent.Contains((x.CompetitorId, x.EventId))
+                paidMembershipByEvent is not null && !paidMembershipByEvent.Contains((x.CompetitorId, x.EventId))
                     ? 0
-                    : x.Points
-            })
+                    : x.Points))
             .ToList();
 
         var rankings = eventRows
@@ -85,102 +82,16 @@ public sealed class SurfScoresGateway(
             .GroupBy(x => new { x.CategoryId, x.CategoryName, x.EventYear })
             .Select(group =>
             {
-                var categoryBestResultsCount = group.Max(x => x.BestResultsCount);
-                var stageCount = group.Select(x => x.EventId).Distinct().Count();
-                var resultsToCount = settings.Ranking.UseStageDropPercentageFormula
-                    ? Math.Max(1, stageCount - (int)Math.Floor(stageCount * 0.30m + 0.5m))
-                    : categoryBestResultsCount;
-
                 var rankedEvents = group
                     .DistinctBy(x => x.EventId)
                     .Select(x => new RankedEvent(x.EventId, x.EventName, $"{x.EventCity}, {x.EventCountry}"))
                     .ToList();
 
-                List<RankingEntryDto> entries;
-                if (settings.Ranking.UseStageDropPercentageFormula)
-                {
-                    // Desempate por recuento progresivo: si dos o mas compiten con los mismos puntos
-                    // usando "resultsToCount" mejores resultados, se recalcula con una etapa menos, luego
-                    // dos menos, etc. hasta 1; si persiste, se prueba hacia arriba hasta considerar todas
-                    // las etapas. Nota: el fallback final al ranking de la temporada anterior descrito en
-                    // el plan NO esta implementado todavia (requiere resolver el circuito correspondiente
-                    // a year-1, fuera del alcance resuelto en esta sesion) — se documenta como pendiente.
-                    var tieBreakKs = new List<int>();
-                    for (var k = resultsToCount; k >= 1; k--) tieBreakKs.Add(k);
-                    for (var k = resultsToCount + 1; k <= stageCount; k++) tieBreakKs.Add(k);
-
-                    var perCompetitor = group
-                        .GroupBy(x => new { x.CompetitorName, x.Country })
-                        .Select(c => new
-                        {
-                            c.Key.CompetitorName,
-                            c.Key.Country,
-                            SortedPoints = c.Select(x => x.Points).OrderByDescending(p => p).ToList(),
-                            Events = c.Select(x => x.EventId).Distinct().Count(),
-                            EventPoints = RankingScoreCalculator.MarkCounted(c.Select(x => (x.EventId, x.Points)), resultsToCount)
-                        })
-                        .Select(c => new
-                        {
-                            c.CompetitorName,
-                            c.Country,
-                            c.Events,
-                            c.EventPoints,
-                            Points = c.SortedPoints.Take(resultsToCount).Sum(),
-                            TieBreakSums = tieBreakKs.Select(k => c.SortedPoints.Take(k).Sum()).ToList()
-                        })
-                        .ToList();
-
-                    perCompetitor.Sort((a, b) =>
-                    {
-                        for (var i = 0; i < tieBreakKs.Count; i++)
-                        {
-                            var cmp = b.TieBreakSums[i].CompareTo(a.TieBreakSums[i]);
-                            if (cmp != 0) return cmp;
-                        }
-
-                        var eventsCmp = b.Events.CompareTo(a.Events);
-                        return eventsCmp != 0 ? eventsCmp : string.Compare(a.CompetitorName, b.CompetitorName, StringComparison.Ordinal);
-                    });
-
-                    entries = perCompetitor
-                        .Select((x, index) => new RankingEntryDto(
-                            index + 1,
-                            x.CompetitorName,
-                            x.Country,
-                            x.Points,
-                            x.Events,
-                            index == 0 ? 0 : -index,
-                            x.EventPoints))
-                        .ToList();
-                }
-                else
-                {
-                    entries = group
-                        .GroupBy(x => new { x.CompetitorName, x.Country })
-                        .Select(competitor => new
-                        {
-                            competitor.Key.CompetitorName,
-                            competitor.Key.Country,
-                            Points = competitor
-                                .OrderByDescending(x => x.Points)
-                                .Take(resultsToCount)
-                                .Sum(x => x.Points),
-                            Events = competitor.Select(x => x.EventId).Distinct().Count(),
-                            EventPoints = RankingScoreCalculator.MarkCounted(competitor.Select(x => (x.EventId, x.Points)), resultsToCount)
-                        })
-                        .OrderByDescending(x => x.Points)
-                        .ThenByDescending(x => x.Events)
-                        .ThenBy(x => x.CompetitorName)
-                        .Select((x, index) => new RankingEntryDto(
-                            index + 1,
-                            x.CompetitorName,
-                            x.Country,
-                            x.Points,
-                            x.Events,
-                            index == 0 ? 0 : -index,
-                            x.EventPoints))
-                        .ToList();
-                }
+                var useStageDropFormula = settings.Ranking.UseStageDropPercentageFormula;
+                var lastEventId = rankedEvents[^1].Id;
+                var entries = WithVariation(
+                    RankCompetitors(group.ToList(), useStageDropFormula),
+                    RankCompetitors(group.Where(x => x.EventId != lastEventId).ToList(), useStageDropFormula));
 
                 return new SurfScoresRankingSnapshotDto(
                     group.Key.CategoryId,
@@ -194,4 +105,135 @@ public sealed class SurfScoresGateway(
 
         return rankings;
     }
+
+    /// <summary>
+    /// Posiciones ganadas (+) o perdidas (-) respecto al ranking sin el ultimo evento.
+    /// Null si no hay evento anterior o si el competidor debuta en el ultimo.
+    /// </summary>
+    private static List<RankingEntryDto> WithVariation(List<RankingEntryDto> current, List<RankingEntryDto> previous)
+    {
+        var previousPositions = previous.ToDictionary(x => (x.Name, x.Country), x => x.Pos);
+
+        return current
+            .Select(x => x with
+            {
+                Variation = previousPositions.TryGetValue((x.Name, x.Country), out var position) ? position - x.Pos : null
+            })
+            .ToList();
+    }
+
+    private static List<RankingEntryDto> RankCompetitors(IReadOnlyCollection<ResultRow> rows, bool useStageDropFormula)
+    {
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var categoryBestResultsCount = rows.Max(x => x.BestResultsCount);
+        var stageCount = rows.Select(x => x.EventId).Distinct().Count();
+        var resultsToCount = useStageDropFormula
+            ? Math.Max(1, stageCount - (int)Math.Floor(stageCount * 0.30m + 0.5m))
+            : categoryBestResultsCount;
+
+        List<RankingEntryDto> entries;
+        if (useStageDropFormula)
+        {
+            // Desempate por recuento progresivo: si dos o mas compiten con los mismos puntos
+            // usando "resultsToCount" mejores resultados, se recalcula con una etapa menos, luego
+            // dos menos, etc. hasta 1; si persiste, se prueba hacia arriba hasta considerar todas
+            // las etapas. Nota: el fallback final al ranking de la temporada anterior descrito en
+            // el plan NO esta implementado todavia (requiere resolver el circuito correspondiente
+            // a year-1, fuera del alcance resuelto en esta sesion) — se documenta como pendiente.
+            var tieBreakKs = new List<int>();
+            for (var k = resultsToCount; k >= 1; k--) tieBreakKs.Add(k);
+            for (var k = resultsToCount + 1; k <= stageCount; k++) tieBreakKs.Add(k);
+
+            var perCompetitor = rows
+                .GroupBy(x => new { x.CompetitorName, x.Country })
+                .Select(c => new
+                {
+                    c.Key.CompetitorName,
+                    c.Key.Country,
+                    SortedPoints = c.Select(x => x.Points).OrderByDescending(p => p).ToList(),
+                    Events = c.Select(x => x.EventId).Distinct().Count(),
+                    EventPoints = RankingScoreCalculator.MarkCounted(c.Select(x => (x.EventId, x.Points)), resultsToCount)
+                })
+                .Select(c => new
+                {
+                    c.CompetitorName,
+                    c.Country,
+                    c.Events,
+                    c.EventPoints,
+                    Points = c.SortedPoints.Take(resultsToCount).Sum(),
+                    TieBreakSums = tieBreakKs.Select(k => c.SortedPoints.Take(k).Sum()).ToList()
+                })
+                .ToList();
+
+            perCompetitor.Sort((a, b) =>
+            {
+                for (var i = 0; i < tieBreakKs.Count; i++)
+                {
+                    var cmp = b.TieBreakSums[i].CompareTo(a.TieBreakSums[i]);
+                    if (cmp != 0) return cmp;
+                }
+
+                var eventsCmp = b.Events.CompareTo(a.Events);
+                return eventsCmp != 0 ? eventsCmp : string.Compare(a.CompetitorName, b.CompetitorName, StringComparison.Ordinal);
+            });
+
+            entries = perCompetitor
+                .Select((x, index) => new RankingEntryDto(
+                    index + 1,
+                    x.CompetitorName,
+                    x.Country,
+                    x.Points,
+                    x.Events,
+                    null,
+                    x.EventPoints))
+                .ToList();
+        }
+        else
+        {
+            entries = rows
+                .GroupBy(x => new { x.CompetitorName, x.Country })
+                .Select(competitor => new
+                {
+                    competitor.Key.CompetitorName,
+                    competitor.Key.Country,
+                    Points = competitor
+                        .OrderByDescending(x => x.Points)
+                        .Take(resultsToCount)
+                        .Sum(x => x.Points),
+                    Events = competitor.Select(x => x.EventId).Distinct().Count(),
+                    EventPoints = RankingScoreCalculator.MarkCounted(competitor.Select(x => (x.EventId, x.Points)), resultsToCount)
+                })
+                .OrderByDescending(x => x.Points)
+                .ThenByDescending(x => x.Events)
+                .ThenBy(x => x.CompetitorName)
+                .Select((x, index) => new RankingEntryDto(
+                    index + 1,
+                    x.CompetitorName,
+                    x.Country,
+                    x.Points,
+                    x.Events,
+                    null,
+                    x.EventPoints))
+                .ToList();
+        }
+
+        return entries;
+    }
+
+    private sealed record ResultRow(
+        Guid CategoryId,
+        string CategoryName,
+        int BestResultsCount,
+        Guid EventId,
+        int EventYear,
+        string EventName,
+        string EventCity,
+        string EventCountry,
+        string CompetitorName,
+        string Country,
+        int Points);
 }

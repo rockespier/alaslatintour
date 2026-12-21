@@ -256,6 +256,56 @@ public sealed class RankingsEndpointsTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(0, json.RootElement.GetProperty("data")[0].GetProperty("eventPoints").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetRanking_Variation_ComparesWithRankingBeforeLastEvent(bool stageDropFormula)
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        await SaveRankingSettingsAsync(x => x with { UseStageDropPercentageFormula = stageDropFormula });
+        try
+        {
+            var code = $"VAR{stageDropFormula}";
+            var circuitId = await CreateCircuitAsync($"Ranking {code}", $"ALAS-{code}-26", "Activo");
+            var categoryId = await CreateCategoryAsync();
+            var firstEventId = await CreateEventAsync(circuitId, $"{code} 1", $"{code}-1-26", "2026-03-10", "2026-03-12");
+            var lastEventId = await CreateEventAsync(circuitId, $"{code} 2", $"{code}-2-26", "2026-04-10", "2026-04-12");
+            await AssignCategoryToEventAsync(firstEventId, categoryId);
+            await AssignCategoryToEventAsync(lastEventId, categoryId);
+            var riser = await CreateCompetitorAsync("Riser", code, "Peru");
+            var faller = await CreateCompetitorAsync("Faller", code, "Chile");
+            var rookie = await CreateCompetitorAsync("Rookie", code, "Brasil");
+            await CreatePaidInscriptionAsync(riser, firstEventId, categoryId);
+            await CreatePaidInscriptionAsync(faller, firstEventId, categoryId);
+            await CreatePaidInscriptionAsync(riser, lastEventId, categoryId);
+            await CreatePaidInscriptionAsync(rookie, lastEventId, categoryId);
+
+            await UpsertEventResultsAsync(firstEventId, categoryId, (faller, "1", 300), (riser, "2", 200));
+            var afterFirst = await ReadVariationsAsync(circuitId, categoryId);
+            await UpsertEventResultsAsync(lastEventId, categoryId, (riser, "1", 500), (rookie, "2", 100));
+            var afterLast = await ReadVariationsAsync(circuitId, categoryId);
+
+            Assert.Equal([("Faller", null), ("Riser", null)], afterFirst);
+            Assert.Equal([("Riser", 1), ("Faller", -1), ("Rookie", null)], afterLast);
+        }
+        finally
+        {
+            await SaveRankingSettingsAsync(x => x);
+        }
+    }
+
+    private async Task<List<(string, int?)>> ReadVariationsAsync(string circuitId, string categoryId)
+    {
+        var response = await _client.GetAsync($"/v1/rankings?categoryId={categoryId}&year=2026&circuitId={circuitId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("data").EnumerateArray()
+            .Select(x => (
+                x.GetProperty("name").GetString()!.Split(' ')[0],
+                x.TryGetProperty("variation", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : (int?)null))
+            .ToList();
+    }
+
     private async Task<(string CircuitId, string CategoryId, string[] EventIds)> SeedThreeEventsAsync(string code)
     {
         var circuitId = await CreateCircuitAsync($"Ranking {code}", $"ALAS-RANK-{code}-26", "Activo");

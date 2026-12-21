@@ -2980,7 +2980,7 @@ namespace AlasApp.AlasApi.Api.Controllers
         public int Events { get; }
 
         /// <summary>
-        /// Variación de posición vs. semana anterior (positivo = subió)
+        /// Variación de posición vs. el ranking antes del último evento (positivo = subió)
         /// </summary>
         [Newtonsoft.Json.JsonProperty("variation", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public int? Variation { get; }

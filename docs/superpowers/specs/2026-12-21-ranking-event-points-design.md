@@ -11,7 +11,9 @@ Estado: aprobado por Roberto el 2026-12-21.
 - Móvil: scroll horizontal con el competidor fijo.
 - Se quitan "Eventos" y "Variación" de esta tabla. La portada no cambia.
 
-**Fuera de alcance:** activar la regla de descarte del 30%, corregir "Variación" en la API.
+**Variación (API y portada):** posiciones ganadas o perdidas frente al ranking sin el último evento de la categoría; sin valor si no hay evento anterior o si el competidor debuta.
+
+**Fuera de alcance:** activar la regla de descarte del 30%.
 
 **Enfoques**
 - Elegido: guardar el detalle con el snapshot al calcularlo; no puede divergir del total.
