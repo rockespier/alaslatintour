@@ -13,10 +13,9 @@ param(
     [string]$FrontendAppPool,
     [string]$FrontendService,
 
-    # SSH (OpenSSH Server en el Stage). Sin -SshKeyPath usa ~/.ssh/config o pide password.
+    # SSH con llave publica via ssh-agent de Windows (ssh-add una vez); el script no maneja llaves ni contrasenas.
     [string]$SshUser,
     [int]$SshPort = 22,
-    [string]$SshKeyPath,
 
     # Rutas remotas sin espacios (se pasan a scp/ssh).
     [string]$RemoteStagingRoot = 'C:\alas-deploy\staging',
@@ -106,7 +105,11 @@ if ($PackageOnly) {
 }
 
 # ---------------------------------------------------------------- Despliegue via SSH
-foreach ($tool in 'ssh', 'scp') {
+# OpenSSH de Windows, no el de Git: solo ese usa el servicio ssh-agent (la passphrase se pide una vez con ssh-add).
+$openSsh = Join-Path $env:WINDIR 'System32\OpenSSH'
+$ssh = if (Test-Path -LiteralPath (Join-Path $openSsh 'ssh.exe')) { Join-Path $openSsh 'ssh.exe' } else { 'ssh' }
+$scp = if (Test-Path -LiteralPath (Join-Path $openSsh 'scp.exe')) { Join-Path $openSsh 'scp.exe' } else { 'scp' }
+foreach ($tool in $ssh, $scp) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "No se encontro '$tool' (instalar cliente OpenSSH)." }
 }
 foreach ($p in $RemoteStagingRoot, $BackupRoot) {
@@ -117,10 +120,8 @@ $remoteScriptLocal = Join-Path $PSScriptRoot 'Deploy-Stage.Remote.ps1'
 if (-not (Test-Path -LiteralPath $remoteScriptLocal)) { throw "No se encontro $remoteScriptLocal" }
 
 $sshTarget = if ($SshUser) { "$SshUser@$StageComputerName" } else { $StageComputerName }
-$sshOpts = @('-o', 'ServerAliveInterval=30')
-if ($SshKeyPath) { $sshOpts += @('-i', $SshKeyPath) }
-$sshArgs = @('-p', $SshPort) + $sshOpts
-$scpArgs = @('-P', $SshPort) + $sshOpts
+$sshArgs = @('-p', $SshPort, '-o', 'ServerAliveInterval=30')
+$scpArgs = @('-P', $SshPort, '-o', 'ServerAliveInterval=30')
 
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $remoteStaging = Join-Path $RemoteStagingRoot $timestamp
@@ -144,7 +145,7 @@ $manifestLocal = Join-Path $publishRoot 'manifest.json'
 # -EncodedCommand funciona igual si el shell por defecto del OpenSSH remoto es cmd o PowerShell.
 $mkdir = "New-Item -ItemType Directory -Force -Path '$remoteStaging' | Out-Null"
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($mkdir))
-Invoke-Checked { ssh @sshArgs $sshTarget "powershell -NoProfile -NonInteractive -EncodedCommand $encoded" } "Creando staging remoto $remoteStaging"
+Invoke-Checked { & $ssh @sshArgs $sshTarget "powershell -NoProfile -NonInteractive -EncodedCommand $encoded" } "Creando staging remoto $remoteStaging"
 
 $filesToCopy = @(
     (Join-Path $publishRoot 'backend-stage.zip'),
@@ -152,9 +153,9 @@ $filesToCopy = @(
     $manifestLocal,
     $remoteScriptLocal
 )
-Invoke-Checked { scp @scpArgs @filesToCopy "${sshTarget}:$remoteStagingScp" } 'Copiando paquetes .zip al Stage (scp)'
+Invoke-Checked { & $scp @scpArgs @filesToCopy "${sshTarget}:$remoteStagingScp" } 'Copiando paquetes .zip al Stage (scp)'
 
 $remoteCmd = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$remoteStaging\Deploy-Stage.Remote.ps1`" -ManifestPath `"$remoteStaging\manifest.json`""
-Invoke-Checked { ssh @sshArgs $sshTarget $remoteCmd } 'Deteniendo IIS/servicio, backup y extraccion en Stage'
+Invoke-Checked { & $ssh @sshArgs $sshTarget $remoteCmd } 'Deteniendo IIS/servicio, backup y extraccion en Stage'
 
 Write-Host "`nDespliegue Stage completado. Backup remoto: $BackupRoot\$timestamp" -ForegroundColor Green
