@@ -17,12 +17,12 @@ public static class RankingSnapshotFactory
 
     private static RankingSnapshot ToDomainSnapshot(Guid circuitId, SurfScoresRankingSnapshotDto dto, DateTimeOffset syncedAt)
     {
-        var snapshot = RankingSnapshot.Create(circuitId, dto.CategoryId, dto.CategoryName, dto.Year, syncedAt);
+        var snapshot = RankingSnapshot.Create(circuitId, dto.CategoryId, dto.CategoryName, dto.Year, syncedAt, dto.RankedEvents);
         snapshot.SetCreated(syncedAt);
 
         foreach (var entry in dto.Entries)
         {
-            snapshot.AddEntry(entry.Name, entry.Country, entry.Pos, entry.Points, entry.Events, entry.Variation);
+            snapshot.AddEntry(entry.Name, entry.Country, entry.Pos, entry.Points, entry.Events, entry.Variation, entry.EventPoints);
         }
 
         return snapshot;

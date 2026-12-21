@@ -3112,7 +3112,35 @@ components:
         variation:
           type: integer
           nullable: true
-          description: Variación de posición vs. semana anterior (positivo = subió)
+          description: Variación de posición vs. el ranking antes del último evento (positivo = subió)
+        eventPoints:
+          type: array
+          description: Puntos por evento; se omiten los eventos en los que no compitió
+          items:
+            $ref: '#/components/schemas/RankingEventPoints'
+
+    RankingEventPoints:
+      type: object
+      properties:
+        eventId:
+          type: string
+        points:
+          type: integer
+          description: Puntos finales del evento, con bonos aplicados
+        counts:
+          type: boolean
+          description: True si estos puntos suman al total del ranking
+
+    RankedEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        location:
+          type: string
+          example: Lima, Perú
 
     RankingResponse:
       type: object
@@ -3134,6 +3162,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RankingEntry'
+        rankedEvents:
+          type: array
+          description: Eventos con resultados en la categoría, ordenados por fecha
+          items:
+            $ref: '#/components/schemas/RankedEvent'
         pagination:
           $ref: '#/components/schemas/PaginationMeta'
 

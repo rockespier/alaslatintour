@@ -1,3 +1,5 @@
+using AlasApp.Domain.Entities;
+
 namespace AlasApp.Application.Rankings.Models;
 
 public sealed record RankingDto(
@@ -6,7 +8,8 @@ public sealed record RankingDto(
     int Year,
     DateTimeOffset CachedAtUtc,
     IReadOnlyCollection<RankingEntryDto> Entries,
-    RankingPaginationDto Pagination);
+    RankingPaginationDto Pagination,
+    IReadOnlyList<RankedEvent> RankedEvents);
 
 public sealed record RankingEntryDto(
     int Pos,
@@ -14,7 +17,8 @@ public sealed record RankingEntryDto(
     string Country,
     int Points,
     int Events,
-    int? Variation);
+    int? Variation,
+    IReadOnlyList<RankingEventScore> EventPoints);
 
 public sealed record RankingPaginationDto(
     int CurrentPage,
@@ -36,4 +40,5 @@ public sealed record SurfScoresRankingSnapshotDto(
     Guid CategoryId,
     string CategoryName,
     int Year,
-    IReadOnlyCollection<RankingEntryDto> Entries);
+    IReadOnlyCollection<RankingEntryDto> Entries,
+    IReadOnlyList<RankedEvent> RankedEvents);

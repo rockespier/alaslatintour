@@ -2953,7 +2953,7 @@ namespace AlasApp.AlasApi.Api.Controllers
     public partial class RankingEntry
     {
         [Newtonsoft.Json.JsonConstructor]
-        public RankingEntry(string @country, int @events, string @name, int @points, int @pos, int? @variation)
+        public RankingEntry(string @country, System.Collections.Generic.List<RankingEventPoints> @eventPoints, int @events, string @name, int @points, int @pos, int? @variation)
         {
             this.Pos = @pos;
             this.Name = @name;
@@ -2961,6 +2961,7 @@ namespace AlasApp.AlasApi.Api.Controllers
             this.Points = @points;
             this.Events = @events;
             this.Variation = @variation;
+            this.EventPoints = @eventPoints;
         }
 
         [Newtonsoft.Json.JsonProperty("pos", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2979,10 +2980,84 @@ namespace AlasApp.AlasApi.Api.Controllers
         public int Events { get; }
 
         /// <summary>
-        /// Variación de posición vs. semana anterior (positivo = subió)
+        /// Variación de posición vs. el ranking antes del último evento (positivo = subió)
         /// </summary>
         [Newtonsoft.Json.JsonProperty("variation", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public int? Variation { get; }
+
+        /// <summary>
+        /// Puntos por evento; se omiten los eventos en los que no compitió
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("eventPoints", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<RankingEventPoints> EventPoints { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class RankingEventPoints
+    {
+        [Newtonsoft.Json.JsonConstructor]
+        public RankingEventPoints(bool @counts, string @eventId, int @points)
+        {
+            this.EventId = @eventId;
+            this.Points = @points;
+            this.Counts = @counts;
+        }
+
+        [Newtonsoft.Json.JsonProperty("eventId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string EventId { get; }
+
+        /// <summary>
+        /// Puntos finales del evento, con bonos aplicados
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("points", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int Points { get; }
+
+        /// <summary>
+        /// True si estos puntos suman al total del ranking
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("counts", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Counts { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class RankedEvent
+    {
+        [Newtonsoft.Json.JsonConstructor]
+        public RankedEvent(string @id, string @location, string @name)
+        {
+            this.Id = @id;
+            this.Name = @name;
+            this.Location = @location;
+        }
+
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Id { get; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; }
+
+        [Newtonsoft.Json.JsonProperty("location", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Location { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2999,7 +3074,7 @@ namespace AlasApp.AlasApi.Api.Controllers
     public partial class RankingResponse
     {
         [Newtonsoft.Json.JsonConstructor]
-        public RankingResponse(string @attribution, System.DateTimeOffset @cachedAt, string @categoryId, string @categoryName, System.Collections.Generic.List<RankingEntry> @data, PaginationMeta @pagination, int @year)
+        public RankingResponse(string @attribution, System.DateTimeOffset @cachedAt, string @categoryId, string @categoryName, System.Collections.Generic.List<RankingEntry> @data, PaginationMeta @pagination, System.Collections.Generic.List<RankedEvent> @rankedEvents, int @year)
         {
             this.CategoryId = @categoryId;
             this.CategoryName = @categoryName;
@@ -3007,6 +3082,7 @@ namespace AlasApp.AlasApi.Api.Controllers
             this.CachedAt = @cachedAt;
             this.Attribution = @attribution;
             this.Data = @data;
+            this.RankedEvents = @rankedEvents;
             this.Pagination = @pagination;
         }
 
@@ -3030,6 +3106,12 @@ namespace AlasApp.AlasApi.Api.Controllers
 
         [Newtonsoft.Json.JsonProperty("data", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Collections.Generic.List<RankingEntry> Data { get; }
+
+        /// <summary>
+        /// Eventos con resultados en la categoría, ordenados por fecha
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("rankedEvents", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<RankedEvent> RankedEvents { get; }
 
         [Newtonsoft.Json.JsonProperty("pagination", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public PaginationMeta Pagination { get; }

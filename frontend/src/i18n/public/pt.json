@@ -142,6 +142,8 @@
     "season": "Temporada:",
     "live": "Ao vivo",
     "competitors": "{{ count }} competidores",
+    "countedLabel": "Em azul:",
+    "countedHint": "pontos que somam ao total. Em cinza: resultados descartados.",
     "loading": "Carregando ranking...",
     "error": "Não foi possível carregar o ranking.",
     "retry": "Tentar novamente",

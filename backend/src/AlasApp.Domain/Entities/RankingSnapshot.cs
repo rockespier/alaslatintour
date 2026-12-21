@@ -17,7 +17,8 @@ public sealed class RankingSnapshot : AuditableEntity
         Guid categoryId,
         string categoryName,
         int year,
-        DateTimeOffset cachedAtUtc)
+        DateTimeOffset cachedAtUtc,
+        IReadOnlyList<RankedEvent> rankedEvents)
     {
         Id = id;
         CircuitId = circuitId;
@@ -25,6 +26,7 @@ public sealed class RankingSnapshot : AuditableEntity
         CategoryName = categoryName;
         Year = year;
         CachedAtUtc = cachedAtUtc;
+        RankedEvents = rankedEvents;
     }
 
     public Guid CircuitId { get; private set; }
@@ -41,6 +43,9 @@ public sealed class RankingSnapshot : AuditableEntity
 
     public DateTimeOffset CachedAtUtc { get; private set; }
 
+    /// <summary>Eventos con resultados, por fecha. Vacio en snapshots previos a esta columna.</summary>
+    public IReadOnlyList<RankedEvent> RankedEvents { get; private set; } = [];
+
     public IReadOnlyCollection<RankingSnapshotEntry> Entries => _entries;
 
     public static RankingSnapshot Create(
@@ -48,7 +53,8 @@ public sealed class RankingSnapshot : AuditableEntity
         Guid categoryId,
         string categoryName,
         int year,
-        DateTimeOffset cachedAtUtc)
+        DateTimeOffset cachedAtUtc,
+        IReadOnlyList<RankedEvent>? rankedEvents = null)
     {
         Validate(circuitId, categoryId, categoryName, year);
 
@@ -58,7 +64,8 @@ public sealed class RankingSnapshot : AuditableEntity
             categoryId,
             categoryName.Trim(),
             year,
-            cachedAtUtc);
+            cachedAtUtc,
+            rankedEvents ?? []);
     }
 
     public void AddEntry(
@@ -67,9 +74,10 @@ public sealed class RankingSnapshot : AuditableEntity
         int position,
         int points,
         int events,
-        int? variation)
+        int? variation,
+        IReadOnlyList<RankingEventScore>? eventPoints = null)
     {
-        _entries.Add(RankingSnapshotEntry.Create(Id, competitorName, country, position, points, events, variation));
+        _entries.Add(RankingSnapshotEntry.Create(Id, competitorName, country, position, points, events, variation, eventPoints));
     }
 
     private static void Validate(Guid circuitId, Guid categoryId, string categoryName, int year)
