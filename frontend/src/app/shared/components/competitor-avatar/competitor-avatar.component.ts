@@ -7,9 +7,10 @@ import { Component, computed, effect, input, signal } from '@angular/core';
   host: { class: 'inline-flex shrink-0' },
   template: `
     <span
-      class="relative inline-flex items-center justify-center overflow-hidden rounded-full bg-white/10"
+      class="relative inline-flex items-center justify-center overflow-hidden rounded-full"
+      [class.avatar-initials]="!showPhoto()"
       [class.ring-2]="highlight()"
-      [class.ring-[#FBBF24]]="highlight()"
+      [class.ring-[#F5C542]]="highlight()"
       [style.width.px]="size()"
       [style.height.px]="size()"
     >
@@ -25,11 +26,11 @@ import { Component, computed, effect, input, signal } from '@angular/core';
           (error)="failed.set(true)"
         />
       } @else {
-        <span
-          class="avatar-initials font-accent font-bold uppercase text-white/80"
-          [style.font-size.px]="size() * 0.38"
-          aria-hidden="true"
-        >{{ initials() }}</span>
+        <svg class="absolute -bottom-[8%] h-[86%] w-[86%] fill-[rgba(0,35,89,0.35)]" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="4.2" />
+          <path d="M3.5 22c.8-4.6 4.3-7.4 8.5-7.4s7.7 2.8 8.5 7.4z" />
+        </svg>
+        <span class="relative font-heading font-bold" [style.font-size.px]="size() * 0.34" aria-hidden="true">{{ initials() }}</span>
       }
     </span>
   `,
@@ -54,6 +55,6 @@ export class CompetitorAvatarComponent {
     effect(() => {
       this.photoUrl();
       this.failed.set(false);
-    }, { allowSignalWrites: true });
+    });
   }
 }

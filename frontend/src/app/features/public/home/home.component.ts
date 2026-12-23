@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, inject, signal, computed, OnInit, PLATFORM_ID, TransferState, makeStateKey } from '@angular/core';
-import { isPlatformBrowser, DecimalPipe } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -11,14 +11,13 @@ import { LocaleFormatService } from '../../../core/i18n/locale-format.service';
 import { LocalizePathPipe } from '../../../shared/pipes/localize-path.pipe';
 import { EnumLabelPipe } from '../../../shared/pipes/enum-label.pipe';
 import { LiveStatusService } from '../../../core/services/live-status.service';
-import { RankingService, RankingCategory, RankingRow } from '../../../core/services/ranking.service';
 import { ArticleSummary, mapArticleSummary } from '../../../core/models/article';
 import { sortEventsForDisplay } from '../../../core/utils/event-sort.util';
 import { flagForCountryCode } from '../../../core/utils/country-flag.util';
 import { pickCurrentCircuit } from '../../../core/utils/current-circuit.util';
 import { StarRatingComponent } from '../../../shared/components/star-rating/star-rating.component';
-import { SurfscoresCreditComponent } from '../../../shared/components/surfscores-credit/surfscores-credit.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { HomeStripComponent } from './strip/home-strip.component';
 import { environment } from '../../../../environments/environment';
 
 declare global {
@@ -47,7 +46,7 @@ type ArticleCard = ArticleSummary;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, ReactiveFormsModule, StarRatingComponent, SurfscoresCreditComponent, LoadingSpinnerComponent, TranslocoModule, LocalizePathPipe, EnumLabelPipe],
+  imports: [RouterLink, ReactiveFormsModule, StarRatingComponent, LoadingSpinnerComponent, TranslocoModule, LocalizePathPipe, EnumLabelPipe, HomeStripComponent],
   providers: [provideTranslocoScope('public')],
   template: `
    <!-- ═══ EVENTO EN VIVO ═══ -->
@@ -221,6 +220,9 @@ type ArticleCard = ArticleSummary;
       <div class="absolute bottom-0 left-0 right-0 h-24 wave-clip bg-navy-deepest"></div>
     </section>
 
+    <!-- ═══ LÍDERES / CAMPEONES Y RUTA DEL TOUR ═══ -->
+    <app-home-strip />
+
     <!-- ═══ PRÓXIMAS PARADAS ═══ -->
     <section id="eventos" class="py-14 px-4 sm:px-6 lg:px-8 bg-navy-deepest">
       <div class="max-w-7xl mx-auto">
@@ -281,83 +283,6 @@ type ArticleCard = ArticleSummary;
             }
           </div>
         }
-      </div>
-    </section>
-
-    <!-- ═══ RANKING EN VIVO ═══ -->
-    <section id="ranking" class="py-14 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-navy-deepest to-navy-dark">
-      <div class="max-w-7xl mx-auto">
-        <div class="bg-navy-dark border border-navy-mid rounded-2xl overflow-hidden shadow-2xl shadow-cyan-brand/5">
-          <header class="p-6 md:p-8 border-b border-navy-mid flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-3 mb-2">
-                <span class="live-dot"></span>
-                <span class="font-accent uppercase text-success-brand tracking-[0.2em] text-xs">
-                  @if (rankingCachedAgo()) { {{ rankingCachedAgo() }} } @else { {{ 'common.updated' | transloco }} }
-                </span>
-              </div>
-              <h2 class="font-heading text-3xl md:text-4xl">{{ 'public.home.ranking.title' | transloco: { year: currentYear } }}</h2>
-            </div>
-            @if (rankingCategories().length > 0) {
-              <select
-                class="input-field w-auto"
-                [attr.aria-label]="'public.home.ranking.title' | transloco: { year: currentYear }"
-                [value]="selectedCategoryId()"
-                (change)="onCategoryChange($any($event.target).value)">
-                @for (cat of rankingCategories(); track cat.id) {
-                  <option [value]="cat.id">{{ cat.nombre }}</option>
-                }
-              </select>
-            }
-          </header>
-
-          @if (loadingRanking()) {
-            <app-loading-spinner />
-          } @else {
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm">
-                <thead class="bg-navy-mid/40 font-accent uppercase tracking-wider text-text-muted text-xs">
-                  <tr>
-                    <th class="px-4 py-3 text-left">{{ 'public.home.ranking.pos' | transloco }}</th>
-                    <th class="px-4 py-3 text-left">{{ 'public.home.ranking.surfer' | transloco }}</th>
-                    <th class="px-4 py-3 text-left">{{ 'public.home.ranking.country' | transloco }}</th>
-                    <th class="px-4 py-3 text-right hidden md:table-cell">{{ 'public.home.ranking.events' | transloco }}</th>
-                    <th class="px-4 py-3 text-right">{{ 'public.home.ranking.points' | transloco }}</th>
-                    <th class="px-4 py-3 text-right">{{ 'public.home.ranking.change' | transloco }}</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-navy-mid/50">
-                  @for (row of ranking(); track row.position) {
-                    <tr class="ranking-row transition">
-                      <td class="px-4 py-3 font-heading text-lg"
-                          [class]="row.position === 1 ? 'text-cyan-text' : row.position <= 3 ? 'text-text-light' : 'text-text-muted'">
-                        {{ row.position }}
-                      </td>
-                      <td class="px-4 py-3 font-medium">{{ row.name }}</td>
-                      <td class="px-4 py-3 text-text-muted">{{ row.flag }} {{ row.country }}</td>
-                      <td class="px-4 py-3 text-right text-text-muted hidden md:table-cell">{{ row.events }}</td>
-                      <td class="px-4 py-3 text-right font-heading text-lg">{{ row.points | number }}</td>
-                      <td class="px-4 py-3 text-right font-medium"
-                          [class]="row.change > 0 ? 'text-success-brand' : row.change < 0 ? 'text-error-brand' : 'text-text-muted'">
-                        @if (row.change > 0) { ▲ {{ row.change }} }
-                        @else if (row.change < 0) { ▼ {{ -row.change }} }
-                        @else { — }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-
-          <footer class="p-6 flex items-center justify-between bg-navy-deepest/40 border-t border-navy-mid">
-            <app-surfscores-credit />
-            <a [routerLink]="'/ranking' | localizePath"
-               class="px-6 py-2.5 bg-cyan-brand hover:bg-cyan-dark text-navy-deepest font-accent uppercase tracking-wider text-sm rounded-md transition">
-              {{ 'public.home.ranking.viewFull' | transloco }}
-            </a>
-          </footer>
-        </div>
       </div>
     </section>
 
@@ -524,7 +449,6 @@ type ArticleCard = ArticleSummary;
 export class HomeComponent implements OnInit, AfterViewInit {
   private api = inject(ApiService);
   private liveStatusService = inject(LiveStatusService);
-  private rankingService = inject(RankingService);
   private fb = inject(FormBuilder);
   private seo = inject(SeoService);
   private language = inject(LanguageService);
@@ -540,14 +464,8 @@ export class HomeComponent implements OnInit, AfterViewInit {
 
   events = signal<EventCard[]>([]);
   articles = signal<ArticleCard[]>([]);
-  ranking = signal<RankingRow[]>([]);
   loadingEvents = signal(true);
   loadingArticles = signal(true);
-  loadingRanking = signal(true);
-  rankingCategories = signal<RankingCategory[]>([]);
-  selectedCategoryId = signal('');
-  rankingCategoryName = signal('Open Hombres');
-  rankingCachedAgo = signal('');
 
   statsEventsCount = signal<number | null>(null);
   statsPaisesCount = signal<number | null>(null);
@@ -586,7 +504,6 @@ export class HomeComponent implements OnInit, AfterViewInit {
     this.seo.setPageMeta({ scope: 'public', descriptionKey: 'home.meta.description' });
     this.loadEvents();
     this.loadArticles();
-    this.loadRanking();
     this.loadCircuitStats();
     this.liveStatusService.ensureLoaded();
   }
@@ -701,54 +618,6 @@ export class HomeComponent implements OnInit, AfterViewInit {
     } finally {
       this.loadingArticles.set(false);
     }
-  }
-
-  private async loadRanking(): Promise<void> {
-    try {
-      const cats = await this.rankingService.getCategories();
-      this.rankingCategories.set(cats);
-      const defaultCat = this.pickDefaultCategory(cats);
-      if (!defaultCat) {
-        this.ranking.set([]);
-        return;
-      }
-      this.selectedCategoryId.set(defaultCat.id);
-      await this.fetchRanking(defaultCat);
-    } catch {
-      this.ranking.set([]);
-    } finally {
-      this.loadingRanking.set(false);
-    }
-  }
-
-  private pickDefaultCategory(cats: RankingCategory[]): RankingCategory | undefined {
-    if (cats.length === 0) return undefined;
-    const normalize = (s: string) => s.trim().toLowerCase();
-    return (
-      cats.find(c => normalize(c.nombre) === 'shortboard open hombres') ??
-      cats.find(c => normalize(c.nombre).includes('open hombres')) ??
-      cats[0]
-    );
-  }
-
-  async onCategoryChange(categoryId: string): Promise<void> {
-    const cat = this.rankingCategories().find(c => c.id === categoryId);
-    if (!cat || cat.id === this.selectedCategoryId()) return;
-    this.selectedCategoryId.set(cat.id);
-    this.loadingRanking.set(true);
-    try {
-      await this.fetchRanking(cat);
-    } finally {
-      this.loadingRanking.set(false);
-    }
-  }
-
-  private async fetchRanking(cat: RankingCategory): Promise<void> {
-    const year = cat.availableYears?.at(-1);
-    const result = await this.rankingService.getRanking(cat.id, year, 1, 8);
-    this.ranking.set(result.rows);
-    this.rankingCategoryName.set(result.categoryName || cat.nombre);
-    this.rankingCachedAgo.set(this.rankingService.cachedAgo(result.cachedAt));
   }
 
   private async loadCircuitStats(): Promise<void> {

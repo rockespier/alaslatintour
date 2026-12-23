@@ -40,7 +40,8 @@ public static class AdminSettingsSerializer
             Ranking = settings.Ranking ?? defaults.Ranking,
             Integrations = settings.Integrations ?? defaults.Integrations,
             Notifications = settings.Notifications ?? defaults.Notifications,
-            Live = settings.Live ?? defaults.Live
+            Live = settings.Live ?? defaults.Live,
+            Home = settings.Home ?? defaults.Home
         };
 
         settings = settings with

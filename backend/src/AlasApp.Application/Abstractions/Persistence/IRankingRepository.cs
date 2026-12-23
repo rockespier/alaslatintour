@@ -9,6 +9,9 @@ public interface IRankingRepository
 
     Task<IReadOnlyCollection<RankingCategoryAvailabilityDto>> ListAvailableCategoriesAsync(Guid circuitId, CancellationToken cancellationToken);
 
+    /// <summary>Puesto 1 del snapshot más reciente de cada categoría del circuito, con la foto actual.</summary>
+    Task<IReadOnlyCollection<RankingLeaderDto>> ListLeadersAsync(Guid circuitId, CancellationToken cancellationToken);
+
     Task ReplaceCircuitSnapshotsAsync(
         Guid circuitId,
         IReadOnlyCollection<RankingSnapshot> snapshots,
