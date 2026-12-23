@@ -319,6 +319,10 @@ namespace AlasApp.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Postura")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -879,6 +883,9 @@ namespace AlasApp.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompetitorId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CompetitorName")

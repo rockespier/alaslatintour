@@ -74,6 +74,15 @@ const CLASS_INPUT = 'w-full bg-navy-mid/40 border border-navy-mid rounded-md px-
       @if (tab() === 'general') {
         <div class="space-y-6 max-w-4xl">
           <div class="bg-navy-dark rounded-xl border border-navy-mid p-6">
+            <h2 class="font-heading text-xl text-text-light mb-1">Portada</h2>
+            <p class="text-sm text-text-muted mb-4">Secciones debajo del hero del sitio público.</p>
+            <label class="flex items-center gap-3 text-sm text-text-light">
+              <input type="checkbox" [(ngModel)]="homeLeadersAndRouteEnabled" class="accent-cyan-brand">
+              Portada: líderes y ruta del tour
+            </label>
+            <p class="text-xs text-text-muted mt-2">Muestra u oculta juntas las secciones "Líderes" (o "Campeones" al terminar el circuito) y "Ruta del tour". El cambio puede tardar hasta un minuto en verse.</p>
+          </div>
+          <div class="bg-navy-dark rounded-xl border border-navy-mid p-6">
             <h2 class="font-heading text-xl text-text-light mb-1">Información de la Organización</h2>
             <p class="text-sm text-text-muted mb-6">Datos generales que aparecen en el sitio público y comunicaciones.</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -836,6 +845,7 @@ export class ConfiguracionComponent implements OnInit {
   dnsPercent = 0;
   dsqPenalty = 0;
   useStageDropPercentageFormula = false;
+  homeLeadersAndRouteEnabled = true;
   excludeCompetitorsWithoutMembership = false;
 
   // ─── Tab: Integraciones ──────────────────────────────────────
@@ -982,6 +992,8 @@ export class ConfiguracionComponent implements OnInit {
     this.notifPaymentConfirmed.set(n.notifyConfirmedPayments ?? true);
     this.notifTokenExpired.set(n.notifyExpiredTokens ?? true);
 
+    this.homeLeadersAndRouteEnabled = s.home?.leadersAndRouteEnabled ?? true;
+
     const l = s.live ?? {};
     this.ytActive.set(l.youTube?.active ?? false);
     this.ytEvento = l.youTube?.eventId ?? '';
@@ -1056,6 +1068,9 @@ export class ConfiguracionComponent implements OnInit {
           width: this.ssWidth, height: this.ssHeight, refreshMinutes: this.ssRefresh, localDisplaysOnly: this.ssUsoLocal,
         },
         schedulePdfUrl: this.schedulePdfUrl,
+      },
+      home: {
+        leadersAndRouteEnabled: this.homeLeadersAndRouteEnabled,
       },
     };
   }

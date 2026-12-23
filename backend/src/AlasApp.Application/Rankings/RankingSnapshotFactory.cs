@@ -22,7 +22,7 @@ public static class RankingSnapshotFactory
 
         foreach (var entry in dto.Entries)
         {
-            snapshot.AddEntry(entry.Name, entry.Country, entry.Pos, entry.Points, entry.Events, entry.Variation, entry.EventPoints);
+            snapshot.AddEntry(entry.Name, entry.Country, entry.Pos, entry.Points, entry.Events, entry.Variation, entry.EventPoints, entry.CompetitorId);
         }
 
         return snapshot;

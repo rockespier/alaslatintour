@@ -23,6 +23,7 @@ public sealed class UploadsController(IWordPressService wordPressService) : Cont
     ];
 
     [HttpPost("event-poster")]
+    [Authorize(Policy = AdminPolicies.EventsWrite)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(UploadedMediaResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

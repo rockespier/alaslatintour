@@ -891,6 +891,47 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /competitors/{competitorId}/photo:
+    parameters:
+      - $ref: '#/components/parameters/CompetitorId'
+    post:
+      tags: [Competitors]
+      summary: Subir foto de perfil del competidor (sólo admin; JPG, PNG o WEBP, máx. 2 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Foto actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompetitorResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Competitors]
+      summary: Quitar la foto de perfil del competidor (sólo admin)
+      responses:
+        '204':
+          description: Foto eliminada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /competitors/{competitorId}/identity-document:
     parameters:
       - $ref: '#/components/parameters/CompetitorId'
@@ -1448,6 +1489,46 @@ paths:
                 $ref: '#/components/schemas/RankingResponse'
         '500':
           $ref: '#/components/responses/InternalServerError'
+
+  /rankings/leaders:
+    get:
+      tags: [Rankings]
+      summary: Líder (puesto 1) de cada categoría del circuito actual, en una sola llamada
+      description: >-
+        Público y con caché de 60 s. `circuitCompleted` es true cuando el circuito tiene al menos un
+        evento no cancelado y todos los no cancelados están completados; la portada titula entonces
+        "Campeones" en lugar de "Líderes".
+      parameters:
+        - name: circuitId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Líderes del circuito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingLeadersResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /public/home-config:
+    get:
+      tags: [Rankings]
+      summary: Configuración pública de la portada (caché de 60 s)
+      responses:
+        '200':
+          description: Configuración de la portada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  leadersAndRouteEnabled:
+                    type: boolean
+                    description: Muestra las secciones "Líderes" y "Ruta del tour" debajo del hero
 
   /rankings/categories:
     get:
@@ -2610,6 +2691,10 @@ components:
             hasIdentityDocument:
               type: boolean
               description: Indica si el competidor adjuntó un documento de identidad durante el registro
+            photoUrl:
+              type: string
+              nullable: true
+              description: Foto de perfil 400x400 (WordPress media); null si no tiene
             createdAt:
               type: string
               format: date-time
@@ -3118,6 +3203,49 @@ components:
           description: Puntos por evento; se omiten los eventos en los que no compitió
           items:
             $ref: '#/components/schemas/RankingEventPoints'
+        competitorId:
+          type: string
+          nullable: true
+          description: Competidor de la plataforma; null en snapshots previos al recálculo
+        photoUrl:
+          type: string
+          nullable: true
+          description: Foto actual del competidor (se lee al consultar); null si no tiene
+
+    RankingLeadersResponse:
+      type: object
+      properties:
+        circuitId:
+          type: string
+        year:
+          type: integer
+        circuitCompleted:
+          type: boolean
+          description: Todos los eventos no cancelados del circuito están completados ("Campeones")
+        leaders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingLeader'
+
+    RankingLeader:
+      type: object
+      properties:
+        categoryId:
+          type: string
+        categoryName:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+        points:
+          type: integer
+        competitorId:
+          type: string
+          nullable: true
+        photoUrl:
+          type: string
+          nullable: true
 
     RankingEventPoints:
       type: object

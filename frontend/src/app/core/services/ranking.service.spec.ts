@@ -23,9 +23,9 @@ describe('RankingService', () => {
     const { rows } = await service.getRanking('cat');
 
     expect(rows[0].scores).toEqual([
-      { points: 200, counts: false },
-      { points: 0, counts: false },
-      { points: 500, counts: true },
+      { points: 200, counts: false, played: true },
+      { points: 0, counts: false, played: false },
+      { points: 500, counts: true, played: true },
     ]);
   });
 
@@ -35,5 +35,24 @@ describe('RankingService', () => {
     expect(events).toEqual([]);
     expect(rows[0].scores).toEqual([]);
     expect(rows[0].points).toBe(900);
+  });
+
+  it('maps competitor id and photo, and the last ranked event', async () => {
+    const result = await serviceReturning({
+      rankedEvents: [{ id: 'a', name: 'Punta Rocas', location: 'Lima, PER' }, { id: 'b', name: 'Montañita', location: 'Montañita, ECU' }],
+      data: [{ name: 'Ana', competitorId: 'c1', photoUrl: 'https://cdn.test/ana.webp' }],
+    }).getRanking('cat');
+
+    expect(result.rows[0].competitorId).toBe('c1');
+    expect(result.rows[0].photoUrl).toBe('https://cdn.test/ana.webp');
+    expect(result.lastEvent?.name).toBe('Montañita');
+  });
+
+  it('uses null photo and id for entries saved before the competitor link', async () => {
+    const result = await serviceReturning({ data: [{ name: 'Ana' }] }).getRanking('cat');
+
+    expect(result.rows[0].competitorId).toBeNull();
+    expect(result.rows[0].photoUrl).toBeNull();
+    expect(result.lastEvent).toBeNull();
   });
 });

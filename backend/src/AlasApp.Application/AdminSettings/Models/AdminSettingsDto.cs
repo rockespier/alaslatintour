@@ -5,7 +5,11 @@ public sealed record AdminSettingsDto(
     RankingSettingsDto Ranking,
     IntegrationSettingsDto Integrations,
     NotificationSettingsDto Notifications,
-    LiveSettingsDto Live);
+    LiveSettingsDto Live,
+    HomeSettingsDto? Home = null);
+
+/// <summary>Secciones de la portada. Null en configuraciones guardadas antes de existir: se toma el default.</summary>
+public sealed record HomeSettingsDto(bool LeadersAndRouteEnabled = true);
 
 public sealed record GeneralSettingsDto(
     string OrganizationName,

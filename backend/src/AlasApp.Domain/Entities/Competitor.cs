@@ -84,6 +84,8 @@ public sealed class Competitor : AuditableEntity
 
     public string SurfScoresCode { get; private set; } = string.Empty;
 
+    public string? PhotoUrl { get; private set; }
+
     public string IdentityDocumentBlobName { get; private set; } = string.Empty;
 
     public DateTimeOffset? IdentityDocumentUploadedAtUtc { get; private set; }
@@ -238,6 +240,27 @@ public sealed class Competitor : AuditableEntity
 
         _enabledLicenseCategories.Clear();
         _enabledLicenseCategories.AddRange(normalizedCategories.Select(x => CompetitorLicenseCategory.Create(Id, x)));
+    }
+
+    public void SetPhoto(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            throw new DomainRuleException("La URL de la foto es obligatoria.");
+        }
+
+        var trimmed = url.Trim();
+        if (trimmed.Length > 500)
+        {
+            throw new DomainRuleException("La URL de la foto no puede exceder 500 caracteres.");
+        }
+
+        PhotoUrl = trimmed;
+    }
+
+    public void ClearPhoto()
+    {
+        PhotoUrl = null;
     }
 
     public void UpdateNotificationPreferences(bool email, bool push, bool resultados, bool inscripciones)

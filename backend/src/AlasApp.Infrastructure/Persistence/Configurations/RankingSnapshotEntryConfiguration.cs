@@ -20,6 +20,8 @@ public sealed class RankingSnapshotEntryConfiguration : IEntityTypeConfiguration
             .HasMaxLength(100)
             .IsRequired();
 
+        builder.Property(x => x.CompetitorId);
+
         builder.Property(x => x.Position).IsRequired();
         builder.Property(x => x.Points).IsRequired();
         builder.Property(x => x.Events).IsRequired();

@@ -494,6 +494,7 @@ public static class ApiContractMapper
             dto.NumeroCamiseta,
             dto.Pais,
             dto.Patrocinadores,
+            dto.PhotoUrl,
             ToGeneratedCompetitorPostura(dto.Postura),
             dto.SurfScoresCode,
             ToGeneratedCompetitorShirtSize(dto.TallaCamiseta),
@@ -802,9 +803,10 @@ public static class ApiContractMapper
     public static Generated.RankingEntry ToContract(RankingEntryDto dto)
     {
         return new Generated.RankingEntry(
+            dto.CompetitorId?.ToString(),
             dto.Country,
             dto.EventPoints.Select(x => new Generated.RankingEventPoints(x.Counts, x.EventId.ToString(), x.Points)).ToList(),
-            dto.Events, dto.Name, dto.Points, dto.Pos, dto.Variation);
+            dto.Events, dto.Name, dto.PhotoUrl, dto.Points, dto.Pos, dto.Variation);
     }
 
     public static Generated.Response7 ToContract(IReadOnlyCollection<RankingCategoryAvailabilityDto> categories)

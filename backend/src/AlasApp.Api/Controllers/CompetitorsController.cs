@@ -5,7 +5,9 @@ using AlasApp.Application.Auth.Commands.ChangeUserPassword;
 using AlasApp.Application.CompetitorFines.Commands.CreateCompetitorFine;
 using AlasApp.Application.CompetitorFines.Commands.UpdateCompetitorFine;
 using AlasApp.Application.CompetitorFines.Queries.ListCompetitorFines;
+using AlasApp.Application.Competitors.Commands.ClearCompetitorPhoto;
 using AlasApp.Application.Competitors.Commands.DeleteCompetitor;
+using AlasApp.Application.Competitors.Commands.SetCompetitorPhoto;
 using AlasApp.Application.Competitors.Commands.ImportCompetitors;
 using AlasApp.Application.Competitors.Commands.UpdateCompetitorLicense;
 using AlasApp.Application.Competitors.Commands.UpdateCompetitorNotifications;
@@ -34,6 +36,14 @@ public sealed class CompetitorsController(
     IBulkExcelService bulkExcelService) : ControllerBase
 {
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private const long MaxPhotoBytes = 2 * 1024 * 1024;
+
+    private static readonly HashSet<string> AllowedPhotoContentTypes =
+    [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
 
     [HttpGet]
     [Authorize(Policy = AdminPolicies.UsersRead)]
@@ -179,6 +189,53 @@ public sealed class CompetitorsController(
             cancellationToken);
 
         return Ok(ApiContractMapper.ToContract(result));
+    }
+
+    [HttpPost("{competitorId}/photo")]
+    [Authorize(Policy = AdminPolicies.UsersWrite)]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(Generated.CompetitorResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<Generated.CompetitorResponse>> UploadPhoto(
+        string competitorId,
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "Debes adjuntar un archivo." });
+        }
+
+        if (!AllowedPhotoContentTypes.Contains(file.ContentType))
+        {
+            return BadRequest(new { message = "Solo se permiten archivos JPG, PNG o WEBP." });
+        }
+
+        if (file.Length > MaxPhotoBytes)
+        {
+            return BadRequest(new { message = "La foto no puede superar 2 MB." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await dispatcher.Send(
+            new SetCompetitorPhotoCommand(
+                ApiContractMapper.ParseGuid(competitorId, "competitorId"),
+                stream,
+                file.ContentType),
+            cancellationToken);
+
+        return Ok(ApiContractMapper.ToContract(result));
+    }
+
+    [HttpDelete("{competitorId}/photo")]
+    [Authorize(Policy = AdminPolicies.UsersWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeletePhoto(string competitorId, CancellationToken cancellationToken)
+    {
+        await dispatcher.Send(new ClearCompetitorPhotoCommand(ApiContractMapper.ParseGuid(competitorId, "competitorId")), cancellationToken);
+        return NoContent();
     }
 
     [HttpGet("{competitorId}/identity-document")]

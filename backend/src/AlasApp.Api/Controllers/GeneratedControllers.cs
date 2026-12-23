@@ -1934,14 +1934,21 @@ namespace AlasApp.AlasApi.Api.Controllers
     public partial class CompetitorResponse : CompetitorRequest
     {
         [Newtonsoft.Json.JsonConstructor]
-        public CompetitorResponse(string @apellido, string @club, System.DateTimeOffset @createdAt, string @email, System.DateTimeOffset @fechaNacimiento, string @federacion, CompetitorRequestGenero @genero, string @id, LicenseInfo @license, string @nombre, string @numeroCamiseta, string @pais, string @patrocinadores, Postura @postura, string @surfScoresCode, ShirtSize @tallaCamiseta, string @telefono)
+        public CompetitorResponse(string @apellido, string @club, System.DateTimeOffset @createdAt, string @email, System.DateTimeOffset @fechaNacimiento, string @federacion, CompetitorRequestGenero @genero, string @id, LicenseInfo @license, string @nombre, string @numeroCamiseta, string @pais, string @patrocinadores, string? @photoUrl, Postura @postura, string @surfScoresCode, ShirtSize @tallaCamiseta, string @telefono)
             : base(apellido, club, email, fechaNacimiento, federacion, genero, nombre, numeroCamiseta, pais, patrocinadores, postura, tallaCamiseta, telefono)
         {
             this.Id = @id;
             this.SurfScoresCode = @surfScoresCode;
             this.License = @license;
             this.CreatedAt = @createdAt;
+            this.PhotoUrl = @photoUrl;
         }
+
+        /// <summary>
+        /// Foto de perfil 400x400 (WordPress media); null si no tiene
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("photoUrl", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? PhotoUrl { get; }
 
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Id { get; }
@@ -2953,8 +2960,10 @@ namespace AlasApp.AlasApi.Api.Controllers
     public partial class RankingEntry
     {
         [Newtonsoft.Json.JsonConstructor]
-        public RankingEntry(string @country, System.Collections.Generic.List<RankingEventPoints> @eventPoints, int @events, string @name, int @points, int @pos, int? @variation)
+        public RankingEntry(string? @competitorId, string @country, System.Collections.Generic.List<RankingEventPoints> @eventPoints, int @events, string @name, string? @photoUrl, int @points, int @pos, int? @variation)
         {
+            this.CompetitorId = @competitorId;
+            this.PhotoUrl = @photoUrl;
             this.Pos = @pos;
             this.Name = @name;
             this.Country = @country;
@@ -2990,6 +2999,18 @@ namespace AlasApp.AlasApi.Api.Controllers
         /// </summary>
         [Newtonsoft.Json.JsonProperty("eventPoints", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Collections.Generic.List<RankingEventPoints> EventPoints { get; }
+
+        /// <summary>
+        /// Competidor de la plataforma; null en snapshots previos al recálculo
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("competitorId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? CompetitorId { get; }
+
+        /// <summary>
+        /// Foto actual del competidor (se lee al consultar); null si no tiene
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("photoUrl", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string? PhotoUrl { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

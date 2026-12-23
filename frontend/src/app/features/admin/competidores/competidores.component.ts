@@ -5,6 +5,8 @@ import { ApiService } from '../../../core/services/api.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { ImportExcelModalComponent } from '../../../shared/components/import-excel-modal/import-excel-modal.component';
+import { CompetitorAvatarComponent } from '../../../shared/components/competitor-avatar/competitor-avatar.component';
+import { PhotoCropperComponent } from './photo-cropper.component';
 import { flagForCountryName } from '../../../core/utils/country-flag.util';
 
 interface CompetitorLicense {
@@ -32,6 +34,7 @@ interface Competitor {
   federacion?: string;
   license?: CompetitorLicense | null;
   hasIdentityDocument?: boolean;
+  photoUrl?: string | null;
   createdAt?: string;
 }
 
@@ -56,7 +59,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-competidores',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, PaginationComponent, ImportExcelModalComponent],
+  imports: [ReactiveFormsModule, FormsModule, PaginationComponent, ImportExcelModalComponent, CompetitorAvatarComponent, PhotoCropperComponent],
   template: `
     <div class="py-8">
       <div class="flex items-center justify-between mb-6">
@@ -140,8 +143,13 @@ const PAGE_SIZE = 20;
                 @for (c of competitors(); track c.id) {
                   <tr class="hover:bg-navy-mid/20 transition">
                     <td class="px-6 py-4">
-                      <p class="font-medium text-text-light">{{ c.nombre }} {{ c.apellido }}</p>
-                      <p class="text-xs text-text-muted mt-0.5">{{ c.email }}</p>
+                      <div class="flex items-center gap-3">
+                        <app-competitor-avatar [name]="c.nombre + ' ' + c.apellido" [photoUrl]="c.photoUrl" [size]="32" />
+                        <div>
+                          <p class="font-medium text-text-light">{{ c.nombre }} {{ c.apellido }}</p>
+                          <p class="text-xs text-text-muted mt-0.5">{{ c.email }}</p>
+                        </div>
+                      </div>
                     </td>
                     <td class="px-4 py-4 text-text-muted text-xs">{{ flagForCountryName(c.pais) }} {{ c.pais }}</td>
                     <td class="px-4 py-4 text-text-muted text-xs">{{ c.genero }}</td>
@@ -200,6 +208,33 @@ const PAGE_SIZE = 20;
               </svg>
             </button>
           </div>
+
+          @if (editingId()) {
+            <section class="px-6 pt-6 space-y-3" aria-label="Foto del competidor">
+              <p class="block text-xs font-accent uppercase tracking-wider text-text-muted">Foto</p>
+              <div class="flex items-center gap-4">
+                <app-competitor-avatar [name]="form.controls.nombre.value + ' ' + form.controls.apellido.value"
+                                       [photoUrl]="editingPhotoUrl()" [size]="64" />
+                <label class="px-4 py-2 rounded-md border border-navy-mid text-text-muted hover:border-cyan-brand hover:text-text-light font-accent uppercase text-xs tracking-wider transition cursor-pointer">
+                  Subir foto
+                  <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp"
+                         (change)="onPhotoSelected($event)">
+                </label>
+                @if (editingPhotoUrl() && !photoFile()) {
+                  <button type="button" (click)="removePhoto()" [disabled]="photoSaving()"
+                          class="px-4 py-2 rounded-md border border-navy-mid text-text-muted hover:border-error-brand hover:text-error-brand font-accent uppercase text-xs tracking-wider transition disabled:opacity-50">
+                    Quitar foto
+                  </button>
+                }
+              </div>
+              @if (photoFile(); as file) {
+                <app-photo-cropper [file]="file" [busy]="photoSaving()" (cropped)="uploadPhoto($event)" />
+              }
+              @if (photoError()) {
+                <p class="text-error-brand text-xs">{{ photoError() }}</p>
+              }
+            </section>
+          }
 
           <form [formGroup]="form" (ngSubmit)="save()" class="p-6 space-y-4">
             <div class="grid grid-cols-2 gap-4">
@@ -517,6 +552,10 @@ export class CompetidoresComponent implements OnInit {
 
   modalOpen = signal(false);
   editingId = signal<string | null>(null);
+  editingPhotoUrl = signal<string | null>(null);
+  photoFile = signal<File | null>(null);
+  photoSaving = signal(false);
+  photoError = signal<string | null>(null);
   deleteTarget = signal<Competitor | null>(null);
   importOpen = signal(false);
 
@@ -651,6 +690,9 @@ export class CompetidoresComponent implements OnInit {
 
   openEdit(c: Competitor): void {
     this.editingId.set(c.id);
+    this.editingPhotoUrl.set(c.photoUrl ?? null);
+    this.photoFile.set(null);
+    this.photoError.set(null);
     this.saveError.set(null);
     this.form.reset({
       nombre: c.nombre,
@@ -673,6 +715,60 @@ export class CompetidoresComponent implements OnInit {
   closeModal(): void {
     this.modalOpen.set(false);
     this.editingId.set(null);
+    this.photoFile.set(null);
+  }
+
+  onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    this.photoError.set(null);
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      this.photoError.set('Solo se permiten archivos JPG, PNG o WEBP.');
+      return;
+    }
+    this.photoFile.set(file);
+  }
+
+  async uploadPhoto(blob: Blob): Promise<void> {
+    const id = this.editingId();
+    if (!id) return;
+    this.photoSaving.set(true);
+    this.photoError.set(null);
+    try {
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const formData = new FormData();
+      formData.append('file', blob, `photo.${ext}`);
+      const updated = await this.api.upload<Competitor>(`/competitors/${id}/photo`, formData);
+      this.editingPhotoUrl.set(updated?.photoUrl ?? null);
+      this.photoFile.set(null);
+      this.patchCompetitorPhoto(id, updated?.photoUrl ?? null);
+    } catch (err: any) {
+      this.photoError.set(err?.message ?? 'No se pudo subir la foto.');
+    } finally {
+      this.photoSaving.set(false);
+    }
+  }
+
+  async removePhoto(): Promise<void> {
+    const id = this.editingId();
+    if (!id) return;
+    this.photoSaving.set(true);
+    this.photoError.set(null);
+    try {
+      await this.api.delete(`/competitors/${id}/photo`);
+      this.editingPhotoUrl.set(null);
+      this.patchCompetitorPhoto(id, null);
+    } catch (err: any) {
+      this.photoError.set(err?.message ?? 'No se pudo quitar la foto.');
+    } finally {
+      this.photoSaving.set(false);
+    }
+  }
+
+  private patchCompetitorPhoto(id: string, photoUrl: string | null): void {
+    this.competitors.update((list) => list.map((c) => (c.id === id ? { ...c, photoUrl } : c)));
   }
 
   async save(): Promise<void> {

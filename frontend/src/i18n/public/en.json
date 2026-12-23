@@ -72,6 +72,26 @@
       "captchaLoadError": "The anti-spam verification could not be loaded. Reload the page and try again.",
       "captchaMissing": "Complete the anti-spam verification before sending your message.",
       "sendError": "The message could not be sent. Please try again."
+    },
+    "leaders": {
+      "title": "Leaders",
+      "championsTitle": "Champions",
+      "men": "Men",
+      "women": "Women",
+      "fullRanking": "Full ranking",
+      "points": "pts"
+    },
+    "route": {
+      "title": "Tour route",
+      "calendar": "Calendar",
+      "live": "Live",
+      "next": "Next",
+      "last": "Last event",
+      "stars": "{{ count }} stars"
+    },
+    "strip": {
+      "prev": "Previous",
+      "next": "Next"
     }
   },
   "news": {
@@ -147,6 +167,21 @@
     "loading": "Loading ranking...",
     "error": "The ranking could not be loaded.",
     "retry": "Retry",
-    "empty": "No ranking data available."
+    "empty": "No ranking data available.",
+    "after": "Ranking after {{ event }}",
+    "changeLabel": "Position change",
+    "up": "Up {{ n }} places",
+    "down": "Down {{ n }} places",
+    "noChange": "No change",
+    "branch": "Division",
+    "men": "Men",
+    "women": "Women",
+    "all": "Overall",
+    "legendTitle": "How to read the table",
+    "legendMovement": "places gained or lost since the previous event",
+    "legendDropped": "dropped result (does not count toward the total)",
+    "legendMissed": "did not compete",
+    "legendLeader": "ranking leader",
+    "legendEvents": "Tour stops:"
   }
 }

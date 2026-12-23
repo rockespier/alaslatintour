@@ -294,6 +294,78 @@ public sealed class RankingsEndpointsTests : IClassFixture<CustomWebApplicationF
         }
     }
 
+    [Fact]
+    public async Task Ranking_ReturnsCompetitorIdAndPhotoUrl()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        var (circuitId, categoryId, competitorId) = await SeedSingleResultAsync("PHOTO1");
+        await SetCompetitorPhotoAsync(competitorId, "https://cdn.test/wp/mia.webp");
+
+        var sync = await _client.PostAsync($"/v1/surfscores/sync/{circuitId}", null);
+        Assert.Equal(HttpStatusCode.OK, sync.StatusCode);
+
+        var entry = await ReadFirstEntryAsync(circuitId, categoryId);
+        Assert.Equal(competitorId, entry.GetProperty("competitorId").GetString());
+        Assert.Equal("https://cdn.test/wp/mia.webp", entry.GetProperty("photoUrl").GetString());
+    }
+
+    [Fact]
+    public async Task Ranking_PhotoChange_IsVisibleWithoutResync()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        var (circuitId, categoryId, competitorId) = await SeedSingleResultAsync("PHOTO2");
+
+        var sync = await _client.PostAsync($"/v1/surfscores/sync/{circuitId}", null);
+        Assert.Equal(HttpStatusCode.OK, sync.StatusCode);
+        await SetCompetitorPhotoAsync(competitorId, "https://cdn.test/wp/new.webp");
+
+        var entry = await ReadFirstEntryAsync(circuitId, categoryId);
+        Assert.Equal("https://cdn.test/wp/new.webp", entry.GetProperty("photoUrl").GetString());
+    }
+
+    [Fact]
+    public async Task Ranking_LegacyEntryWithoutCompetitorId_ReturnsNullPhoto()
+    {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
+        var circuitId = await CreateCircuitAsync("Ranking Legacy", "ALAS-RANK-LEGACY-26", "Activo");
+        var categoryId = await CreateCategoryAsync();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlasAppDbContext>();
+            var snapshot = Domain.Entities.RankingSnapshot.Create(Guid.Parse(circuitId), Guid.Parse(categoryId), "Legacy", 2026, DateTimeOffset.UtcNow);
+            snapshot.AddEntry("Old Surfer", "Peru", 1, 100, 1, null);
+            db.RankingSnapshots.Add(snapshot);
+            await db.SaveChangesAsync();
+        }
+
+        var entry = await ReadFirstEntryAsync(circuitId, categoryId);
+        Assert.Equal("Old Surfer", entry.GetProperty("name").GetString());
+        Assert.True(!entry.TryGetProperty("photoUrl", out var photo) || photo.ValueKind == JsonValueKind.Null);
+        Assert.True(!entry.TryGetProperty("competitorId", out var id) || id.ValueKind == JsonValueKind.Null);
+    }
+
+    private async Task<(string CircuitId, string CategoryId, string CompetitorId)> SeedSingleResultAsync(string code)
+    {
+        var circuitId = await CreateCircuitAsync($"Ranking {code}", $"ALAS-RANK-{code}-26", "Activo");
+        var categoryId = await CreateCategoryAsync();
+        var competitorId = await CreateCompetitorAsync("Mia", code, "Peru");
+        var eventId = await CreateEventAsync(circuitId, $"{code} event", $"{code}-26");
+        await AssignCategoryToEventAsync(eventId, categoryId);
+        await CreatePaidInscriptionAsync(competitorId, eventId, categoryId);
+        await UpsertEventResultsAsync(eventId, categoryId, (competitorId, "1", 500));
+        return (circuitId, categoryId, competitorId);
+    }
+
+    private async Task SetCompetitorPhotoAsync(string competitorId, string url)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlasAppDbContext>();
+        var competitor = await db.Competitors.SingleAsync(x => x.Id == Guid.Parse(competitorId));
+        competitor.SetPhoto(url);
+        await db.SaveChangesAsync();
+    }
+
     private async Task<List<(string, int?)>> ReadVariationsAsync(string circuitId, string categoryId)
     {
         var response = await _client.GetAsync($"/v1/rankings?categoryId={categoryId}&year=2026&circuitId={circuitId}");

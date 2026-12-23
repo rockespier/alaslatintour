@@ -18,7 +18,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         int points,
         int events,
         int? variation,
-        IReadOnlyList<RankingEventScore> eventPoints)
+        IReadOnlyList<RankingEventScore> eventPoints,
+        Guid? competitorId)
     {
         Id = id;
         RankingSnapshotId = rankingSnapshotId;
@@ -29,11 +30,15 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         Events = events;
         Variation = variation;
         EventPoints = eventPoints;
+        CompetitorId = competitorId;
     }
 
     public Guid RankingSnapshotId { get; private set; }
 
     public RankingSnapshot? RankingSnapshot { get; private set; }
+
+    /// <summary>Competidor de la plataforma; null en snapshots previos a esta columna.</summary>
+    public Guid? CompetitorId { get; private set; }
 
     public string CompetitorName { get; private set; } = string.Empty;
 
@@ -57,7 +62,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
         int points,
         int events,
         int? variation,
-        IReadOnlyList<RankingEventScore>? eventPoints = null)
+        IReadOnlyList<RankingEventScore>? eventPoints = null,
+        Guid? competitorId = null)
     {
         Validate(rankingSnapshotId, competitorName, country, position, points, events);
 
@@ -70,7 +76,8 @@ public sealed class RankingSnapshotEntry : AuditableEntity
             points,
             events,
             variation,
-            eventPoints ?? []);
+            eventPoints ?? [],
+            competitorId == Guid.Empty ? null : competitorId);
     }
 
     private static void Validate(

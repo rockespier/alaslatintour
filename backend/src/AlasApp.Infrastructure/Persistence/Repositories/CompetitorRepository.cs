@@ -145,6 +145,7 @@ public sealed class CompetitorRepository(AlasAppDbContext dbContext) : ICompetit
             competitor.NotificationPush,
             competitor.NotificationResultados,
             competitor.NotificationInscripciones,
-            competitor.CreatedAtUtc);
+            competitor.CreatedAtUtc,
+            competitor.PhotoUrl);
     }
 }

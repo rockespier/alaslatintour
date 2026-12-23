@@ -18,7 +18,9 @@ public sealed record RankingEntryDto(
     int Points,
     int Events,
     int? Variation,
-    IReadOnlyList<RankingEventScore> EventPoints);
+    IReadOnlyList<RankingEventScore> EventPoints,
+    Guid? CompetitorId = null,
+    string? PhotoUrl = null);
 
 public sealed record RankingPaginationDto(
     int CurrentPage,
