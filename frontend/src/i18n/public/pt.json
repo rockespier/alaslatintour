@@ -147,6 +147,21 @@
     "loading": "Carregando ranking...",
     "error": "Não foi possível carregar o ranking.",
     "retry": "Tentar novamente",
-    "empty": "Sem dados de ranking disponíveis."
+    "empty": "Sem dados de ranking disponíveis.",
+    "after": "Ranking após {{ event }}",
+    "changeLabel": "Mudança de posição",
+    "up": "Subiu {{ n }} posições",
+    "down": "Caiu {{ n }} posições",
+    "noChange": "Sem mudança",
+    "branch": "Categoria",
+    "men": "Masculino",
+    "women": "Feminino",
+    "all": "Geral",
+    "legendTitle": "Como ler a tabela",
+    "legendMovement": "posições ganhas ou perdidas desde o evento anterior",
+    "legendDropped": "resultado descartado (não soma ao total)",
+    "legendMissed": "não competiu",
+    "legendLeader": "líder do ranking",
+    "legendEvents": "Etapas do circuito:"
   }
 }

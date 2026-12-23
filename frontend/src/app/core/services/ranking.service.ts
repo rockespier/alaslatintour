@@ -20,6 +20,8 @@ export interface RankingScore {
   points: number;
   /** True si estos puntos suman al total. */
   counts: boolean;
+  /** False si no compitió en ese evento (se muestra "–"). */
+  played: boolean;
 }
 
 export interface RankingRow {
@@ -30,6 +32,9 @@ export interface RankingRow {
   points: number;
   events: number;
   change: number;
+  /** Null en rankings guardados antes de enlazar al competidor. */
+  competitorId: string | null;
+  photoUrl: string | null;
   /** Un puntaje por evento, en el mismo orden que RankingResult.events. */
   scores: RankingScore[];
 }
@@ -41,6 +46,8 @@ export interface RankingResult {
   cachedAt: Date | null;
   attribution: string;
   events: RankingEvent[];
+  /** Último evento con resultados (cabecera "Ranking tras …"); null si no hay detalle por evento. */
+  lastEvent: RankingEvent | null;
   rows: RankingRow[];
   totalPages: number;
   currentPage: number;
@@ -87,6 +94,7 @@ export class RankingService {
       cachedAt: res?.cachedAt ? new Date(res.cachedAt) : null,
       attribution: res?.attribution ?? 'Results by SurfScores.com',
       events,
+      lastEvent: events.at(-1) ?? null,
       rows: (res?.data ?? []).map((e: any, i: number): RankingRow => {
         const country = e.country ?? '';
         const byEvent = new Map<string, any>((e.eventPoints ?? []).map((p: any) => [p.eventId, p]));
@@ -98,9 +106,12 @@ export class RankingService {
           points: e.points ?? 0,
           events: e.events ?? 0,
           change: e.variation ?? 0,
+          competitorId: e.competitorId ?? null,
+          photoUrl: e.photoUrl ?? null,
           scores: events.map(event => ({
             points: byEvent.get(event.id)?.points ?? 0,
             counts: byEvent.get(event.id)?.counts ?? false,
+            played: byEvent.has(event.id),
           })),
         };
       }),
