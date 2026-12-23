@@ -24,4 +24,5 @@ public sealed record CompetitorDto(
     bool NotificationPush,
     bool NotificationResultados,
     bool NotificationInscripciones,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? PhotoUrl = null);

@@ -6120,6 +6120,8 @@ export class CompetitorResponse extends CompetitorRequest implements ICompetitor
     /** Asignado por el sistema; no editable por el usuario */
     surfScoresCode?: string;
     license?: LicenseInfo;
+    /** Foto de perfil 400x400 (WordPress media); null si no tiene */
+    photoUrl?: string | null;
     createdAt?: Date;
 
     [key: string]: any;
@@ -6138,6 +6140,7 @@ export class CompetitorResponse extends CompetitorRequest implements ICompetitor
             this.id = _data["id"];
             this.surfScoresCode = _data["surfScoresCode"];
             this.license = _data["license"] ? LicenseInfo.fromJS(_data["license"]) : undefined as any;
+            this.photoUrl = _data["photoUrl"] !== undefined ? _data["photoUrl"] : <any>null;
             this.createdAt = _data["createdAt"] ? new Date(_data["createdAt"].toString()) : undefined as any;
         }
     }
@@ -6158,6 +6161,7 @@ export class CompetitorResponse extends CompetitorRequest implements ICompetitor
         data["id"] = this.id;
         data["surfScoresCode"] = this.surfScoresCode;
         data["license"] = this.license ? this.license.toJSON() : undefined as any;
+        data["photoUrl"] = this.photoUrl !== undefined ? this.photoUrl : <any>null;
         data["createdAt"] = this.createdAt ? this.createdAt.toISOString() : undefined as any;
         super.toJSON(data);
         return data;
@@ -6169,6 +6173,8 @@ export interface ICompetitorResponse extends ICompetitorRequest {
     /** Asignado por el sistema; no editable por el usuario */
     surfScoresCode?: string;
     license?: LicenseInfo;
+    /** Foto de perfil 400x400 (WordPress media); null si no tiene */
+    photoUrl?: string | null;
     createdAt?: Date;
 
     [key: string]: any;

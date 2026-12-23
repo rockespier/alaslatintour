@@ -2610,6 +2610,10 @@ components:
             hasIdentityDocument:
               type: boolean
               description: Indica si el competidor adjuntó un documento de identidad durante el registro
+            photoUrl:
+              type: string
+              nullable: true
+              description: Foto de perfil 400x400 (WordPress media); null si no tiene
             createdAt:
               type: string
               format: date-time

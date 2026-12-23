@@ -494,6 +494,7 @@ public static class ApiContractMapper
             dto.NumeroCamiseta,
             dto.Pais,
             dto.Patrocinadores,
+            dto.PhotoUrl,
             ToGeneratedCompetitorPostura(dto.Postura),
             dto.SurfScoresCode,
             ToGeneratedCompetitorShirtSize(dto.TallaCamiseta),

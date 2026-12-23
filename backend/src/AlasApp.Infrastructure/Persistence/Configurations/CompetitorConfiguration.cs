@@ -52,6 +52,9 @@ public sealed class CompetitorConfiguration : IEntityTypeConfiguration<Competito
             .HasMaxLength(100)
             .IsRequired();
 
+        builder.Property(x => x.PhotoUrl)
+            .HasMaxLength(500);
+
         builder.Property(x => x.IdentityDocumentBlobName)
             .HasMaxLength(1024)
             .IsRequired();

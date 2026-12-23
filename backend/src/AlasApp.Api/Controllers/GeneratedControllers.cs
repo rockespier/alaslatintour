@@ -1934,14 +1934,21 @@ namespace AlasApp.AlasApi.Api.Controllers
     public partial class CompetitorResponse : CompetitorRequest
     {
         [Newtonsoft.Json.JsonConstructor]
-        public CompetitorResponse(string @apellido, string @club, System.DateTimeOffset @createdAt, string @email, System.DateTimeOffset @fechaNacimiento, string @federacion, CompetitorRequestGenero @genero, string @id, LicenseInfo @license, string @nombre, string @numeroCamiseta, string @pais, string @patrocinadores, Postura @postura, string @surfScoresCode, ShirtSize @tallaCamiseta, string @telefono)
+        public CompetitorResponse(string @apellido, string @club, System.DateTimeOffset @createdAt, string @email, System.DateTimeOffset @fechaNacimiento, string @federacion, CompetitorRequestGenero @genero, string @id, LicenseInfo @license, string @nombre, string @numeroCamiseta, string @pais, string @patrocinadores, string? @photoUrl, Postura @postura, string @surfScoresCode, ShirtSize @tallaCamiseta, string @telefono)
             : base(apellido, club, email, fechaNacimiento, federacion, genero, nombre, numeroCamiseta, pais, patrocinadores, postura, tallaCamiseta, telefono)
         {
             this.Id = @id;
             this.SurfScoresCode = @surfScoresCode;
             this.License = @license;
             this.CreatedAt = @createdAt;
+            this.PhotoUrl = @photoUrl;
         }
+
+        /// <summary>
+        /// Foto de perfil 400x400 (WordPress media); null si no tiene
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("photoUrl", Required = Newtonsoft.Json.Required.AllowNull)]
+        public string? PhotoUrl { get; }
 
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Id { get; }
