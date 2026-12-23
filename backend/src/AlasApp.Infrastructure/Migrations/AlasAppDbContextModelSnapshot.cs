@@ -885,6 +885,9 @@ namespace AlasApp.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CompetitorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("CompetitorName")
                         .IsRequired()
                         .HasMaxLength(200)

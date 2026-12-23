@@ -75,9 +75,10 @@ public sealed class RankingSnapshot : AuditableEntity
         int points,
         int events,
         int? variation,
-        IReadOnlyList<RankingEventScore>? eventPoints = null)
+        IReadOnlyList<RankingEventScore>? eventPoints = null,
+        Guid? competitorId = null)
     {
-        _entries.Add(RankingSnapshotEntry.Create(Id, competitorName, country, position, points, events, variation, eventPoints));
+        _entries.Add(RankingSnapshotEntry.Create(Id, competitorName, country, position, points, events, variation, eventPoints, competitorId));
     }
 
     private static void Validate(Guid circuitId, Guid categoryId, string categoryName, int year)

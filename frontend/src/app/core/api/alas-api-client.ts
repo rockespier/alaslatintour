@@ -7755,6 +7755,10 @@ export class RankingEntry implements IRankingEntry {
     variation?: number | undefined;
     /** Puntos por evento; se omiten los eventos en los que no compitió */
     eventPoints?: RankingEventPoints[];
+    /** Competidor de la plataforma; null en snapshots previos al recálculo */
+    competitorId?: string | undefined;
+    /** Foto actual del competidor (se lee al consultar); null si no tiene */
+    photoUrl?: string | undefined;
 
     [key: string]: any;
 
@@ -7779,6 +7783,8 @@ export class RankingEntry implements IRankingEntry {
             this.points = _data["points"];
             this.events = _data["events"];
             this.variation = _data["variation"];
+            this.competitorId = _data["competitorId"];
+            this.photoUrl = _data["photoUrl"];
             if (Array.isArray(_data["eventPoints"])) {
                 this.eventPoints = [] as any;
                 for (let item of _data["eventPoints"])
@@ -7806,6 +7812,8 @@ export class RankingEntry implements IRankingEntry {
         data["points"] = this.points;
         data["events"] = this.events;
         data["variation"] = this.variation;
+        data["competitorId"] = this.competitorId;
+        data["photoUrl"] = this.photoUrl;
         if (Array.isArray(this.eventPoints)) {
             data["eventPoints"] = [];
             for (let item of this.eventPoints)
@@ -7825,6 +7833,10 @@ export interface IRankingEntry {
     variation?: number | undefined;
     /** Puntos por evento; se omiten los eventos en los que no compitió */
     eventPoints?: RankingEventPoints[];
+    /** Competidor de la plataforma; null en snapshots previos al recálculo */
+    competitorId?: string | undefined;
+    /** Foto actual del competidor (se lee al consultar); null si no tiene */
+    photoUrl?: string | undefined;
 
     [key: string]: any;
 }

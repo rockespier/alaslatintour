@@ -70,6 +70,7 @@ public sealed class SurfScoresGateway(
                 x.EventName,
                 x.EventCity,
                 x.EventCountry,
+                x.CompetitorId,
                 x.CompetitorName,
                 x.Country,
                 paidMembershipByEvent is not null && !paidMembershipByEvent.Contains((x.CompetitorId, x.EventId))
@@ -154,6 +155,7 @@ public sealed class SurfScoresGateway(
                 {
                     c.Key.CompetitorName,
                     c.Key.Country,
+                    CompetitorId = c.Select(x => x.CompetitorId).FirstOrDefault(),
                     SortedPoints = c.Select(x => x.Points).OrderByDescending(p => p).ToList(),
                     Events = c.Select(x => x.EventId).Distinct().Count(),
                     EventPoints = RankingScoreCalculator.MarkCounted(c.Select(x => (x.EventId, x.Points)), resultsToCount)
@@ -162,6 +164,7 @@ public sealed class SurfScoresGateway(
                 {
                     c.CompetitorName,
                     c.Country,
+                    c.CompetitorId,
                     c.Events,
                     c.EventPoints,
                     Points = c.SortedPoints.Take(resultsToCount).Sum(),
@@ -189,7 +192,8 @@ public sealed class SurfScoresGateway(
                     x.Points,
                     x.Events,
                     null,
-                    x.EventPoints))
+                    x.EventPoints,
+                    x.CompetitorId))
                 .ToList();
         }
         else
@@ -200,6 +204,7 @@ public sealed class SurfScoresGateway(
                 {
                     competitor.Key.CompetitorName,
                     competitor.Key.Country,
+                    CompetitorId = competitor.Select(x => x.CompetitorId).FirstOrDefault(),
                     Points = competitor
                         .OrderByDescending(x => x.Points)
                         .Take(resultsToCount)
@@ -217,7 +222,8 @@ public sealed class SurfScoresGateway(
                     x.Points,
                     x.Events,
                     null,
-                    x.EventPoints))
+                    x.EventPoints,
+                    x.CompetitorId))
                 .ToList();
         }
 
@@ -233,6 +239,7 @@ public sealed class SurfScoresGateway(
         string EventName,
         string EventCity,
         string EventCountry,
+        Guid CompetitorId,
         string CompetitorName,
         string Country,
         int Points);

@@ -25,11 +25,23 @@ public sealed class RankingRepository(AlasAppDbContext dbContext) : IRankingRepo
         }
 
         var totalItems = snapshot.Entries.Count;
-        var entries = snapshot.Entries
+        var pageEntries = snapshot.Entries
             .OrderBy(x => x.Position)
             .Skip((page - 1) * limit)
             .Take(limit)
-            .Select(x => new RankingEntryDto(x.Position, x.CompetitorName, x.Country, x.Points, x.Events, x.Variation, x.EventPoints))
+            .ToList();
+        var photos = await LoadPhotosAsync(pageEntries.Select(x => x.CompetitorId), cancellationToken);
+        var entries = pageEntries
+            .Select(x => new RankingEntryDto(
+                x.Position,
+                x.CompetitorName,
+                x.Country,
+                x.Points,
+                x.Events,
+                x.Variation,
+                x.EventPoints,
+                x.CompetitorId,
+                x.CompetitorId is { } id ? photos.GetValueOrDefault(id) : null))
             .ToList();
 
         return new RankingDto(
@@ -44,6 +56,21 @@ public sealed class RankingRepository(AlasAppDbContext dbContext) : IRankingRepo
                 totalItems,
                 limit == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)limit)),
             snapshot.RankedEvents);
+    }
+
+    /// <summary>Foto actual de cada competidor: se lee al consultar, no se copia al snapshot.</summary>
+    private async Task<Dictionary<Guid, string?>> LoadPhotosAsync(IEnumerable<Guid?> competitorIds, CancellationToken cancellationToken)
+    {
+        var ids = competitorIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await dbContext.Competitors
+            .AsNoTracking()
+            .Where(x => ids.Contains(x.Id) && x.PhotoUrl != null)
+            .ToDictionaryAsync(x => x.Id, x => x.PhotoUrl, cancellationToken);
     }
 
     public async Task<IReadOnlyCollection<RankingCategoryAvailabilityDto>> ListAvailableCategoriesAsync(Guid circuitId, CancellationToken cancellationToken)
