@@ -1,0 +1,6 @@
+pillow>=10
+pillow-heif>=0.16
+# OpenCV 5 movio los clasificadores Haar a contrib: se fija la rama 4.x.
+opencv-python-headless>=4.8,<5
+requests>=2.31
+pytest>=8
