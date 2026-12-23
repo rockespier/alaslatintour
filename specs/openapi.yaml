@@ -891,6 +891,47 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /competitors/{competitorId}/photo:
+    parameters:
+      - $ref: '#/components/parameters/CompetitorId'
+    post:
+      tags: [Competitors]
+      summary: Subir foto de perfil del competidor (sólo admin; JPG, PNG o WEBP, máx. 2 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Foto actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompetitorResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Competitors]
+      summary: Quitar la foto de perfil del competidor (sólo admin)
+      responses:
+        '204':
+          description: Foto eliminada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /competitors/{competitorId}/identity-document:
     parameters:
       - $ref: '#/components/parameters/CompetitorId'

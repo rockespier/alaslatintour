@@ -20,16 +20,33 @@ namespace AlasApp.Api.Tests;
 
 public sealed class UploadsEndpointsTests : IClassFixture<UploadsWebApplicationFactory>
 {
+    private readonly UploadsWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
     public UploadsEndpointsTests(UploadsWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task UploadEventPoster_WithoutToken_Returns401()
+    {
+        var anonymous = _factory.CreateClient();
+        using var form = new MultipartFormDataContent();
+        using var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes("fake-image-content"));
+        fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
+        form.Add(fileContent, "file", "poster.png");
+
+        var response = await anonymous.PostAsync("/v1/uploads/event-poster", form);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
     public async Task UploadEventPoster_ShouldReturnUploadedMedia()
     {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
         using var form = new MultipartFormDataContent();
         using var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes("fake-image-content"));
         fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
@@ -50,6 +67,7 @@ public sealed class UploadsEndpointsTests : IClassFixture<UploadsWebApplicationF
     [Fact]
     public async Task UploadEventPoster_WithInvalidContentType_ShouldReturnBadRequest()
     {
+        await TestAdminAuthHelper.AuthenticateAsAdminAsync(_client, _factory.Services);
         using var form = new MultipartFormDataContent();
         using var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes("not-image"));
         fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse("application/pdf");
