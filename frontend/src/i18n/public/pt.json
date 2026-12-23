@@ -72,6 +72,26 @@
       "captchaLoadError": "Não foi possível carregar a verificação anti-spam. Recarregue a página e tente novamente.",
       "captchaMissing": "Conclua a verificação anti-spam antes de enviar a mensagem.",
       "sendError": "Não foi possível enviar a mensagem. Tente novamente."
+    },
+    "leaders": {
+      "title": "Líderes",
+      "championsTitle": "Campeões",
+      "men": "Masculino",
+      "women": "Feminino",
+      "fullRanking": "Ranking completo",
+      "points": "pts"
+    },
+    "route": {
+      "title": "Rota do tour",
+      "calendar": "Calendário",
+      "live": "Ao vivo",
+      "next": "Próximo",
+      "last": "Último evento",
+      "stars": "{{ count }} estrelas"
+    },
+    "strip": {
+      "prev": "Anteriores",
+      "next": "Seguintes"
     }
   },
   "news": {

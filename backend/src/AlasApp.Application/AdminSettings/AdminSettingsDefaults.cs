@@ -63,7 +63,8 @@ public static class AdminSettingsDefaults
             new LiveSettingsDto(
                 new YouTubeLiveSettingsDto(false, null, string.Empty, "public", 100, 480),
                 new SurfScoresLiveSettingsDto(false, null, string.Empty, 100, 600, MinimumSurfScoresRefreshMinutes, true),
-                string.Empty));
+                string.Empty),
+            new HomeSettingsDto(true));
     }
 
     /// <summary>

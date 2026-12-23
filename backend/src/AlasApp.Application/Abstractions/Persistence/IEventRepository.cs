@@ -16,5 +16,8 @@ public interface IEventRepository
 
     Task AddAsync(Event @event, CancellationToken cancellationToken);
 
+    /// <summary>True si el circuito tiene al menos un evento no cancelado y todos los no cancelados están completados.</summary>
+    Task<bool> IsCircuitCompletedAsync(Guid circuitId, CancellationToken cancellationToken);
+
     void Remove(Event @event);
 }

@@ -105,6 +105,8 @@ using AlasApp.Application.Payments.Queries.ListPayments;
 using AlasApp.Application.Rankings.Commands.SyncSurfScoresCircuit;
 using AlasApp.Application.Rankings.Queries.GetRanking;
 using AlasApp.Application.Rankings.Queries.ListRankingCategories;
+using AlasApp.Application.Rankings.Queries.ListRankingLeaders;
+using AlasApp.Application.Home.Queries.GetPublicHomeConfig;
 using AlasApp.Application.SurfScoresImport.Commands.ImportSurfScoresEvents;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -223,6 +225,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRequestHandler<ImportMembershipPaymentsCommand, BulkImports.Models.BulkImportResultDto>, ImportMembershipPaymentsCommandHandler>();
         services.AddScoped<IRequestHandler<GetRankingQuery, Rankings.Models.RankingDto>, GetRankingQueryHandler>();
         services.AddScoped<IRequestHandler<ListRankingCategoriesQuery, IReadOnlyCollection<Rankings.Models.RankingCategoryAvailabilityDto>>, ListRankingCategoriesQueryHandler>();
+        services.AddScoped<IRequestHandler<ListRankingLeadersQuery, Rankings.Models.RankingLeadersDto>, ListRankingLeadersQueryHandler>();
+        services.AddScoped<IRequestHandler<GetPublicHomeConfigQuery, Home.Models.PublicHomeConfigDto>, GetPublicHomeConfigQueryHandler>();
         services.AddScoped<IRequestHandler<SyncSurfScoresCircuitCommand, Rankings.Models.SurfScoresSyncResultDto>, SyncSurfScoresCircuitCommandHandler>();
         services.AddScoped<IRequestHandler<ImportSurfScoresEventsCommand, SurfScoresImport.Models.SurfScoresImportResultDto>, ImportSurfScoresEventsCommandHandler>();
         services.AddScoped<IRequestHandler<GetPublicLiveStatusQuery, Live.Models.PublicLiveStatusDto>, GetPublicLiveStatusQueryHandler>();

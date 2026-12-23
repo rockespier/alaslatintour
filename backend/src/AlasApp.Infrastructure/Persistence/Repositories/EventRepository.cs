@@ -100,6 +100,17 @@ public sealed class EventRepository(AlasAppDbContext dbContext) : IEventReposito
             .FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
     }
 
+    public async Task<bool> IsCircuitCompletedAsync(Guid circuitId, CancellationToken cancellationToken)
+    {
+        var statuses = await dbContext.Events
+            .AsNoTracking()
+            .Where(x => x.CircuitId == circuitId && x.Estado != Domain.Enums.EventStatusAdmin.Cancelado)
+            .Select(x => x.Estado)
+            .ToListAsync(cancellationToken);
+
+        return statuses.Count > 0 && statuses.All(x => x == Domain.Enums.EventStatusAdmin.Completado);
+    }
+
     public Task<Event?> GetEntityBySurfScoresCodeAsync(string surfScoresCode, CancellationToken cancellationToken)
     {
         var normalizedCode = surfScoresCode.Trim();
