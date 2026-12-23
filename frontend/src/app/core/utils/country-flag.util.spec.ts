@@ -18,6 +18,10 @@ describe('isoForCountry', () => {
     expect(isoForCountry('br')).toBe('br');
   });
 
+  it('accepts the ISO alpha-3 code CRI used in event data for Costa Rica', () => {
+    expect(isoForCountry('CRI')).toBe('cr');
+  });
+
   it('returns null for empty or unknown values', () => {
     expect(isoForCountry('')).toBeNull();
     expect(isoForCountry(null)).toBeNull();

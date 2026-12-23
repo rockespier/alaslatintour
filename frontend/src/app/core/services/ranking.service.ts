@@ -54,10 +54,47 @@ export interface RankingResult {
   totalItems: number;
 }
 
+/** Puesto 1 de una categoría en el ranking vigente (GET /rankings/leaders). */
+export interface RankingLeader {
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  country: string;
+  points: number;
+  competitorId: string | null;
+  photoUrl: string | null;
+}
+
+export interface RankingLeaders {
+  circuitId: string;
+  year: number;
+  /** Todos los eventos no cancelados del circuito están completados: se titula "Campeones". */
+  circuitCompleted: boolean;
+  leaders: RankingLeader[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class RankingService {
   private transloco = inject(TranslocoService);
   private api = inject(ApiService);
+
+  async getLeaders(circuitId?: string): Promise<RankingLeaders> {
+    const res = await this.api.get<any>(`/rankings/leaders${circuitId ? `?circuitId=${encodeURIComponent(circuitId)}` : ''}`);
+    return {
+      circuitId: res?.circuitId ?? '',
+      year: res?.year ?? new Date().getFullYear(),
+      circuitCompleted: res?.circuitCompleted === true,
+      leaders: ((res?.leaders ?? []) as any[]).map(l => ({
+        categoryId: l.categoryId,
+        categoryName: l.categoryName ?? '',
+        name: l.name ?? '',
+        country: l.country ?? '',
+        points: l.points ?? 0,
+        competitorId: l.competitorId ?? null,
+        photoUrl: l.photoUrl ?? null,
+      })),
+    };
+  }
 
   async getCategories(circuitId?: string): Promise<RankingCategory[]> {
     const res = await this.api.get<any>(`/rankings/categories${circuitId ? `?circuitId=${encodeURIComponent(circuitId)}` : ''}`);

@@ -45,7 +45,7 @@ export const COUNTRY_CODE_FLAGS: Record<string, string> = {
   BRN: '🇧🇭', BRU: '🇧🇳', BUL: '🇧🇬', BUR: '🇧🇫',
   CAF: '🇨🇫', CAM: '🇰🇭', CAN: '🇨🇦', CAY: '🇰🇾', CGO: '🇨🇬', CHA: '🇹🇩', CHI: '🇨🇱',
   CHN: '🇨🇳', CIV: '🇨🇮', CMR: '🇨🇲', COD: '🇨🇩', COK: '🇨🇰', COL: '🇨🇴', COM: '🇰🇲',
-  CPV: '🇨🇻', CRC: '🇨🇷', CRO: '🇭🇷', CUB: '🇨🇺', CYP: '🇨🇾', CZE: '🇨🇿',
+  CPV: '🇨🇻', CRC: '🇨🇷', CRI: '🇨🇷', CRO: '🇭🇷', CUB: '🇨🇺', CYP: '🇨🇾', CZE: '🇨🇿',
   DEN: '🇩🇰', DJI: '🇩🇯', DMA: '🇩🇲', DOM: '🇩🇴',
   ECU: '🇪🇨', EGY: '🇪🇬', ERI: '🇪🇷', ESA: '🇸🇻', ESP: '🇪🇸', EST: '🇪🇪', ETH: '🇪🇹',
   FIJ: '🇫🇯', FIN: '🇫🇮', FRA: '🇫🇷', FSM: '🇫🇲',
