@@ -34,6 +34,18 @@ Genera en `salida/`:
 
 La carpeta `00 - colores` se ignora.
 
+## Paso 1b (opcional): revisión del cliente
+
+Para que el cliente resuelva las filas `ambiguous` y `unmatched` sin tocar el CSV:
+
+```bash
+python client_review.py export --api https://<host>/api/v1   # genera salida/revision-cliente.xlsx
+# el cliente elige 1, 2, 3 o Ninguno en la columna "Respuesta" y devuelve el archivo a salida/
+python client_review.py import --api https://<host>/api/v1   # actualiza matches.csv (copia en matches.antes.csv)
+```
+
+La planilla lleva la foto, hasta 3 candidatos (nombre, país, club, año de nacimiento, código SurfScores) y nunca email ni teléfono.
+
 ## Paso 2: subir (solo con la revisión aprobada)
 
 ```bash
