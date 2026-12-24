@@ -80,4 +80,6 @@ $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
 
 $openSsh = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe'
 $ssh = if (Test-Path -LiteralPath $openSsh) { $openSsh } else { 'ssh' }
-& $ssh -p $SshPort "$SshUser@$StageComputerName" "powershell -NoProfile -NonInteractive -EncodedCommand $encoded"
+# The script goes through stdin: as -EncodedCommand it exceeds cmd.exe's 8191-character limit on the server.
+$decode = 'iex ([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd())))'
+$encoded | & $ssh -p $SshPort "$SshUser@$StageComputerName" "powershell -NoProfile -NonInteractive -Command `"$decode`""
