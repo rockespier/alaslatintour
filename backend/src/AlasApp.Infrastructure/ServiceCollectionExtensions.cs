@@ -13,6 +13,7 @@ using AlasApp.Infrastructure.YouTube;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -59,10 +60,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IIdentityDocumentStorage, AzureBlobIdentityDocumentStorage>();
         services.AddSingleton<SurfScoresTokenCache>();
         services.AddHttpClient<ISurfScoresImportGateway, SurfScoresImportGateway>();
-        services.AddHttpClient<IWordPressService, WordPressService>(client =>
+        services.AddHttpClient<WordPressService>(client =>
         {
             ConfigureWordPressClient(client, wordPressConfig, ResolveWordPressBaseUrl(wordPressConfig, wordPressConfig.PostsBaseUrl, "posts"));
         });
+        // Article reads are cached (WordPress takes seconds and the home SSR waits for it); see CachedWordPressService.
+        services.AddKeyedTransient<IWordPressService>(CachedWordPressService.OriginKey, (sp, _) => sp.GetRequiredService<WordPressService>());
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<WordPressArticleCache>();
+        services.AddScoped<IWordPressService, CachedWordPressService>();
         services.AddHttpClient<WordPressMediaService>(client =>
         {
             ConfigureWordPressClient(client, wordPressConfig, ResolveWordPressBaseUrl(wordPressConfig, wordPressConfig.MediaBaseUrl, "media"));
